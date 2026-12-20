@@ -524,7 +524,34 @@ def validate_out(out: Path) -> list[str]:
     return errs
 
 
+PROTECTED_DIRS = (
+    ROOT / "site",
+    ROOT / "brand",
+    ROOT / "scripts",
+    ROOT / "test",
+    ROOT / ".git",
+    ROOT / ".github",
+)
+
+
+def safe_out_dir(out: Path) -> Path | None:
+    resolved = out.resolve()
+    if resolved == ROOT or resolved in ROOT.parents:
+        return None
+    for protected in PROTECTED_DIRS:
+        p = protected.resolve()
+        if resolved == p or p in resolved.parents:
+            return None
+    return resolved
+
+
 def build(out: Path, check: bool) -> int:
+    safe = safe_out_dir(out)
+    if safe is None:
+        print(f"error: refusing to overwrite source or checkout directory: {out}", file=sys.stderr)
+        return 1
+    out = safe
+
     group_path = BRAND / "group.json"
     if not group_path.is_file():
         print("error: brand/ submodule is empty; run git submodule update --init", file=sys.stderr)

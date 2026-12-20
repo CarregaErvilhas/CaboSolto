@@ -8,7 +8,7 @@ const themeButtons = Array.from(document.querySelectorAll('[data-theme-choice]')
 
 function syncThemeButtons() {
   if (!themeApi || !themeButtons.length) return;
-  const current = themeApi.read();
+  const current = themeApi.current();
   for (const btn of themeButtons) {
     btn.setAttribute('aria-pressed', btn.getAttribute('data-theme-choice') === current ? 'true' : 'false');
   }
@@ -24,7 +24,7 @@ if (themeApi && themeButtons.length) {
   }
   window.addEventListener('storage', (e) => {
     if (!e.key || e.key === themeApi.key) {
-      themeApi.apply(themeApi.read());
+      themeApi.sync();
       syncThemeButtons();
     }
   });

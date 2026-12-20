@@ -22,10 +22,15 @@ const COORD_PAIR = new RegExp(
   String.raw`^\s*(?:${DIR}\s*)?${NUM}\s*°?\s*(?:${DIR})?(?:\s*[,;/]\s*|\s+)(?:${DIR}\s*)?${NUM}\s*°?\s*(?:${DIR})?\s*$`,
   'i',
 );
+const DMS_PART = String.raw`(?:${DIR}\s*)?[+-]?\d{1,3}\s*°\s*\d{1,2}(?:[.,]\d+)?\s*(?:['′’]\s*(?:\d{1,2}(?:[.,]\d+)?\s*(?:["″”]|''))?)?\s*(?:${DIR})?`;
+const DMS_PAIR = new RegExp(
+  String.raw`^\s*${DMS_PART}(?:\s*[,;/]\s*|\s+)${DMS_PART}\s*$`,
+  'i',
+);
 
 /** Only text with a letter that is not a coordinate pair is sent: numbers and
- * symbols alone, and coordinates (including compass forms), stay local. */
-export const mayAsk = (/** @type {string} */ q) => /\p{L}/u.test(q) && !COORD_PAIR.test(q);
+ * symbols alone, and coordinates (including compass and DMS forms), stay local. */
+export const mayAsk = (/** @type {string} */ q) => /\p{L}/u.test(q) && !COORD_PAIR.test(q) && !DMS_PAIR.test(q);
 
 /** @typedef {{ south: number, north: number, west: number, east: number }} Box */
 /** @typedef {{ name: string, lat: number, lon: number, bbox: Box | null }} Place */
