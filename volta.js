@@ -90,7 +90,7 @@ export function missions(sites, confirm) {
   const empty = new Set(rows.filter(isEmpty).map((r) => r.oop));
   const list = (sites && sites.sites) || [];
   let read = 0;
-  const sitePlaces = [];
+  const sitePlaces = new Set();
   // The ones with a photo too: a question belongs to the same place before and
   // after its photo, or a shared trip would lose it.
   for (const s of list) {
@@ -99,15 +99,21 @@ export function missions(sites, confirm) {
     if (typeof id !== 'string' || !isPoint({ lat, lon })) continue;
     read++;
     const maybe = state === 'unconfirmed';
-    if (!(maybe && empty.has(id))) sitePlaces.push(put({ id, lat, lon, name: name || null, photo: !photo, maybe, asks: [] }));
+    if (!(maybe && empty.has(id))) sitePlaces.add(put({ id, lat, lon, name: name || null, photo: !photo, maybe, asks: [] }));
   }
   if (list.length && !read) throw new TypeError('sites');
   const oldNearest = (at) => {
+    const [y, x] = cell(at.lat, at.lon);
     let best = null;
     let d = SAME_PLACE_NEAR_KM;
-    for (const p of sitePlaces) {
-      const km = kmBetween(at, p);
-      if (km <= d) { best = p; d = km; }
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        for (const p of grid.get([y + i, x + j].join()) || []) {
+          if (!sitePlaces.has(p)) continue;
+          const km = kmBetween(at, p);
+          if (km < d || (km === d && (!best || p.id < best.id))) { best = p; d = km; }
+        }
+      }
     }
     return best;
   };
