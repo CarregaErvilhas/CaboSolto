@@ -269,3 +269,20 @@ test('missions & tripAnswer: avoids bare city or code names and formats city-onl
   assert.equal(pt.stops.find((s) => s.id === 'OSM-w2').name, 'Charging Together, Vizela');
   assert.equal(pt.stops.find((s) => s.id === 'OSM-n3').name, 'Rua Nova, 5, Águeda');
 });
+
+test('missions: whole-word city match, city-equal row names, operator upgrade, and non-string safety', () => {
+  const rows = [
+    row('OSM-n10', 1, 0, { name: 'Porto', address: 'Rua do Aeroporto', city: 'Porto' }),
+    row('OSM-n11', 2, 0, { lead: { place: 'Porto' }, op: 'DTE', city: 'Porto', el: undefined }),
+    row('OSM-n12', 3, 0, { op: 'DTE' }),
+    row('OSM-n13', 3.01, 0, { name: 'Hotel Azul' }),
+    row('OSM-n14', 4, 0, { address: 12345, op: { bad: true }, city: 'Faro' }),
+  ];
+  const list = missions({ sites: [] }, { rows });
+  const byId = new Map(list.map((p) => [p.id, p]));
+  assert.equal(byId.get('OSM-n10').name, 'Rua do Aeroporto, Porto');
+  assert.equal(byId.get('OSM-n11').name, 'DTE, Porto');
+  assert.equal(byId.get('OSM-n12').name, 'Hotel Azul');
+  assert.equal(byId.get('OSM-n14').name, null);
+  assert.equal(byId.get('OSM-n14').city, 'Faro');
+});
