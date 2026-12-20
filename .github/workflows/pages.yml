@@ -1,0 +1,51 @@
+# Builds the Cabo Solto (Caça aos Postos) static site and publishes it on
+# GitHub Pages at https://cabosolto.ocarroeletrico.com/.
+# One-time setup in repo settings: Pages -> Source "GitHub Actions", custom
+# domain cabosolto.ocarroeletrico.com (CNAME pointing to carregaervilhas.github.io).
+name: Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "scripts/build-site.py"
+      - "volta.js"
+      - "volta-ui.js"
+      - "volta.css"
+      - "brand"
+      - ".gitmodules"
+      - ".github/workflows/pages.yml"
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - run: python3 check.py
+      - run: node --test test/*.test.mjs
+      - run: python3 scripts/build-site.py --out _site --check
+      - run: python3 brand/check.py --against _site grupo install fonts vizinho
+      - run: python3 check.py --against _site
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

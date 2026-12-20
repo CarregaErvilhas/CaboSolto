@@ -1,0 +1,676 @@
+#!/usr/bin/env python3
+"""Build the static Cabo Solto (Caça aos Postos) website into `_site/` (or --out DIR).
+
+Stdlib Python only. Reads the shared group data and kit from the `brand/`
+submodule, copies `volta.js`, `volta-ui.js`, and `volta.css` from this repo,
+and renders bilingual PT (/) and EN (/en/) pages with strict same-origin CSP.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import html
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE_SRC = ROOT / "site"
+BRAND = ROOT / "brand"
+ORIGIN = "https://cabosolto.ocarroeletrico.com"
+REPO_URL = "https://github.com/CarregaErvilhas/CaboSolto"
+
+CSP = (
+    "default-src 'none'; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "img-src 'self' data:; "
+    "font-src 'self'; "
+    "connect-src 'self' https://olhaoposto.ocarroeletrico.com "
+    "https://postos.ocarroeletrico.com https://nominatim.openstreetmap.org; "
+    "manifest-src 'self'; "
+    "form-action 'none'; "
+    "base-uri 'self'"
+)
+
+BRAND_FILES = (
+    "install.js",
+    "vizinho.js",
+    "vizinho.css",
+    "group.json",
+    "fonts/nunito-latin.woff2",
+    "fonts/OFL-Nunito.txt",
+)
+VOLTA_FILES = ("volta.js", "volta-ui.js", "volta.css")
+STATIC_FILES = (
+    "mascot.svg",
+    "nominatim.js",
+    "boot.js",
+    "app.js",
+    "site.webmanifest",
+    "CNAME",
+    "robots.txt",
+    "llms.txt",
+)
+
+CODE_SVG = '<path d="M8 7 3 12l5 5M16 7l5 5-5 5M14 4l-4 16"/>'
+LOCK_SVG = '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'
+
+T = {
+    "pt": {
+        "html_lang": "pt-PT",
+        "skip": "Saltar para o conteúdo principal",
+        "nav_main": "Navegação principal",
+        "nav_foot": "Ligações do site e do grupo",
+        "nav_game": "Jogar",
+        "nav_group": "O grupo",
+        "nav_privacy": "Privacidade",
+        "lang_label": "Idioma",
+        "prefs_btn": "Tema",
+        "prefs_label": "Preferências de tema",
+        "prefs_title": "Aparência",
+        "theme_auto": "Sistema",
+        "theme_light": "Claro",
+        "theme_dark": "Escuro",
+        "brand_sub": "Caça aos Postos",
+        "mascot_alt": "O cabo verde-água do Cabo Solto, enrolado, com cara e um raio amarelo",
+        "home_title": "Cabo Solto — Caça aos Postos",
+        "home_desc": "Caça aos Postos: jogo ao ar livre de geocaching elétrico. Escolhe o tempo e recebe uma volta pelos postos sem foto ou por confirmar. #caçaaospostos",
+        "home_lead": "Escolhemos postos perto de ti a que falta uma foto ou uma resposta. Vais, vês e contas.",
+        "how_h": "Como se joga",
+        "how_1": "O Cabo Solto é um jogo ao ar livre de Caça aos Postos, no espírito do geocaching: em vez de uma caixa escondida, procuras um posto de carregamento que ainda ninguém fotografou ou sobre o qual há uma dúvida. Serve para um passeio a pé, uma volta de trotinete ou bicicleta, um peddy-paper em família ou uma tarde de carro.",
+        "how_2_a": "Escolhes de onde sais, como vais e quanto tempo tens. No posto, tiras a foto e envias no",
+        "how_2_b": "com uma conta gratuita do OpenStreetMap, ou respondes à dúvida no",
+        "how_2_c": "Cada foto aprovada dá pontos no",
+        "how_2_rank": "ranking do olh'o'posto",
+        "how_2_d": "e cada resposta também conta. Se partilhares a tua volta, usa #caçaaospostos.",
+        "chat_h": "Jogar com o teu assistente",
+        "chat_p": "Preferes jogar a conversar? Junta o ohmigo, grátis para uso pessoal, ao teu assistente de IA (Claude, ChatGPT ou Grok) e pede-lhe uma volta. Ele diz-te a próxima paragem e o que falta lá, uma de cada vez.",
+        "chat_cta": "Instalar o ohmigo",
+        "ohmigo_url": "https://ohmigo.ocarroeletrico.com/#instalar",
+        "oop_rank_url": "https://olhaoposto.ocarroeletrico.com/ranking",
+        "noscript": "O planeador de voltas precisa de JavaScript no navegador.",
+        "group_title": "O grupo | Cabo Solto — Caça aos Postos",
+        "group_desc": "Os sites do grupo O Carro Elétrico: guias, tarifas, postos públicos, fotos da comunidade e Caça aos Postos.",
+        "group_bubble": "Saí à solta pelos vizinhos.",
+        "group_h1": "Eu marco-te a volta. Para o resto, há vizinhos.",
+        "group_lead": "O Cabo Solto faz parte do grupo O Carro Elétrico: projetos comunitários, abertos e gratuitos para quem conduz.",
+        "priv_title": "Privacidade | Cabo Solto — Caça aos Postos",
+        "priv_desc": "Como o Cabo Solto protege a tua localização: o ponto de partida nunca sai do dispositivo.",
+        "priv_h1": "Privacidade",
+        "priv_lead": "O planeamento da volta corre todo no teu navegador. O teu ponto de partida nunca chega aos nossos servidores.",
+        "priv_items": [
+            ("Localização e ponto de partida", "A localização do dispositivo só é pedida quando carregas em «Usar a minha localização» e fica apenas em memória. Não é guardada em localStorage nem incluída na ligação partilhada (#v1=…). Só a app de mapas que escolheres a recebe, se abrires lá a volta toda ou o caminho de regresso."),
+            ("Pesquisa de moradas (Nominatim)", "Se escreveres uma terra ou morada, o pedido vai diretamente ao Nominatim do OpenStreetMap (limitado a Portugal, apenas quando submetes). Coordenadas numéricas e ligações do Google Maps são lidas localmente, sem sair do telemóvel."),
+            ("Dados dos postos", "A página lê duas listas públicas, sem cookies nem identificação: os postos sem foto no olh'o'posto (olhaoposto.ocarroeletrico.com) e as dúvidas por confirmar no Postos PT (postos.ocarroeletrico.com)."),
+            ("Armazenamento local (localStorage)", "Guardamos apenas no teu navegador: o progresso e as paragens da última volta e a app de mapas escolhida (oce.volta), a preferência de tema (cabosolto.theme), o aviso de instalação PWA (cabosolto-install) e a rotação do widget de vizinhos (oce.vizinho.*). Não usamos cookies nem analítica."),
+        ],
+        "foot_code": "Código no GitHub",
+        "foot_install": "Instalar app",
+        "foot_credit": '© O Carro Elétrico · Dados: <a href="https://olhaoposto.ocarroeletrico.com/">olh\'o\'posto</a>, <a href="https://postos.ocarroeletrico.com/">Postos PT</a>, © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors · Pistas de <a href="https://umap.openstreetmap.fr/pt-pt/map/caca-aos-postos-de-carregamento_1386222" rel="noopener">Caça aos Postos</a> (Alexandre Moleiro) · Tipo de letra Nunito (<a href="/fonts/OFL-Nunito.txt">SIL OFL 1.1</a>).',
+        "install_bar_title": "Cabo Solto como app",
+        "install_bar_sub": "No ecrã principal, sem lojas nem downloads.",
+        "install_btn": "Instalar",
+        "install_later": "Agora não",
+        "install_title": "Instalar o Cabo Solto",
+        "install_close": "Fechar",
+        "install_lede": "Não há nada para descarregar: fica um ícone no ecrã principal e o site abre em ecrã inteiro, como as outras apps.",
+        "install_copied": "Copiado",
+        "install_copy": "Copiar ligação",
+        "install_hints": {
+            "ios-safari": '<ol class="install-steps"><li>Toca em Partilhar <svg class="install-glyph" aria-hidden="true"><use href="#i-share"/></svg> na barra do Safari. Se não o vires, toca primeiro em ⋯.</li><li>Escolhe «Adicionar ao ecrã principal».</li><li>Toca em «Adicionar».</li></ol><p class="install-note">Abriste a ligação dentro de outra app? Abre primeiro no Safari e repete.</p>',
+            "ios-other": '<ol class="install-steps"><li>Toca em Partilhar <svg class="install-glyph" aria-hidden="true"><use href="#i-share"/></svg> na barra de endereço ou no menu do navegador.</li><li>Escolhe «Adicionar ao ecrã principal» e depois «Adicionar».</li></ol>',
+            "in-app": '<p class="install-note">Estás no navegador de outra app, que não instala sites.</p><ol class="install-steps"><li>Toca em ⋯ ou ⋮ e escolhe abrir no navegador (Safari ou Chrome).</li><li>Lá, toca outra vez em «Instalar app».</li></ol><p class="install-copy"><code data-install-url></code> <button class="btn sm" type="button" data-install-copy data-copied="Copiado">Copiar ligação</button><span class="sr-only" role="status" data-install-status></span></p>',
+            "android-firefox": '<ol class="install-steps"><li>Toca no menu ⋮ do Firefox.</li><li>Escolhe «Instalar» ou «Adicionar ao ecrã principal».</li><li>Confirma.</li></ol>',
+            "samsung": '<ol class="install-steps"><li>Se a barra de endereço mostrar o ícone de instalar, toca nele.</li><li>Senão, abre o menu ≡ e adiciona a página ao ecrã principal.</li></ol>',
+            "android": '<ol class="install-steps"><li>Toca no menu do navegador (⋮, em cima à direita).</li><li>Escolhe «Instalar app» ou «Adicionar ao ecrã principal».</li><li>Confirma.</li></ol>',
+            "desktop": '<ul class="install-list"><li>Chrome e Edge: clica no ícone de instalar na barra de endereço.</li><li>Safari no Mac: menu Ficheiro → «Adicionar à Dock».</li><li>No telemóvel: abre o site lá e toca em «Instalar app».</li></ul>',
+        },
+    },
+    "en": {
+        "html_lang": "en",
+        "skip": "Skip to main content",
+        "nav_main": "Main navigation",
+        "nav_foot": "Site and group links",
+        "nav_game": "Play",
+        "nav_group": "The group",
+        "nav_privacy": "Privacy",
+        "lang_label": "Language",
+        "prefs_btn": "Theme",
+        "prefs_label": "Theme preferences",
+        "prefs_title": "Appearance",
+        "theme_auto": "System",
+        "theme_light": "Light",
+        "theme_dark": "Dark",
+        "brand_sub": "Caça aos Postos",
+        "mascot_alt": "Cabo Solto's teal coiled charging cable, with a face and a yellow lightning bolt",
+        "home_title": "Cabo Solto — Caça aos Postos",
+        "home_desc": "Caça aos Postos: an outdoor EV geocaching game in Portugal. Pick your time and get a route over chargers needing photos or checks. #caçaaospostos",
+        "home_lead": "We pick chargers near you that need a photo or an answer. You go, look and tell us.",
+        "how_h": "How to play",
+        "how_1": "Cabo Solto is the Caça aos Postos outdoor game, in the spirit of geocaching: instead of a hidden box, you hunt for an EV charging station nobody has photographed yet or one with an open question. Good for a walk, a scooter or bike ride, a family treasure hunt or an afternoon drive.",
+        "how_2_a": "Pick where you start, how you travel and how long you have. At the charger, take a photo and send it on",
+        "how_2_b": "with a free OpenStreetMap account, or answer the open question on",
+        "how_2_c": "Every approved photo earns points in the",
+        "how_2_rank": "olh'o'posto ranking",
+        "how_2_d": "and every verified answer counts too. Share your trip with #caçaaospostos.",
+        "chat_h": "Play with your assistant",
+        "chat_p": "Rather play by chatting? Add ohmigo, free for personal use, to your AI assistant (Claude, ChatGPT or Grok) and ask it for a trip. It tells you the next stop and what is needed there, one at a time.",
+        "chat_cta": "Install ohmigo",
+        "ohmigo_url": "https://ohmigo.ocarroeletrico.com/en#instalar",
+        "oop_rank_url": "https://olhaoposto.ocarroeletrico.com/en/ranking",
+        "noscript": "The trip planner needs JavaScript enabled in your browser.",
+        "group_title": "The group | Cabo Solto — Caça aos Postos",
+        "group_desc": "The O Carro Elétrico group sites: guides, tariffs, public chargers, community photos and Caça aos Postos.",
+        "group_bubble": "Let loose among the neighbours.",
+        "group_h1": "I plan your loop. The neighbours handle the rest.",
+        "group_lead": "Cabo Solto is part of the O Carro Elétrico group: open, community-run tools, free for drivers.",
+        "priv_title": "Privacy | Cabo Solto — Caça aos Postos",
+        "priv_desc": "How Cabo Solto protects your location: your starting point never leaves your device.",
+        "priv_h1": "Privacy",
+        "priv_lead": "Trip planning runs entirely in your browser. Your starting point never reaches our servers.",
+        "priv_items": [
+            ("Location and starting point", "Device location is requested only when you press \"Use my location\" and stays in memory. It is never written to localStorage and never placed in shared links (#v1=…). Only the maps app you choose receives it if you open the full trip or the return leg there."),
+            ("Address lookup (Nominatim)", "If you type a town or address, the query goes directly to OpenStreetMap's Nominatim (restricted to Portugal, only on submit). Coordinates and Google Maps links are parsed locally on your device."),
+            ("Charger lists", "The page fetches two public files with no cookies or tracking: stations without photos from olh'o'posto (olhaoposto.ocarroeletrico.com) and open questions from Postos PT (postos.ocarroeletrico.com)."),
+            ("Local storage (localStorage)", "Stored only in your browser: your last trip stops, checkmarks and chosen maps app (oce.volta), theme preference (cabosolto.theme), PWA install dismissal (cabosolto-install), and sibling widget rotation (oce.vizinho.*). No cookies, no analytics."),
+        ],
+        "foot_code": "Code on GitHub",
+        "foot_install": "Install app",
+        "foot_credit": '© O Carro Elétrico · Data: <a href="https://olhaoposto.ocarroeletrico.com/en">olh\'o\'posto</a>, <a href="https://postos.ocarroeletrico.com/">Postos PT</a>, © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors · Leads from <a href="https://umap.openstreetmap.fr/pt-pt/map/caca-aos-postos-de-carregamento_1386222" rel="noopener">Caça aos Postos</a> (Alexandre Moleiro) · Typeface Nunito (<a href="/fonts/OFL-Nunito.txt">SIL OFL 1.1</a>).',
+        "install_bar_title": "Cabo Solto as an app",
+        "install_bar_sub": "On your home screen, no app store, no download.",
+        "install_btn": "Install",
+        "install_later": "Not now",
+        "install_title": "Install Cabo Solto",
+        "install_close": "Close",
+        "install_lede": "Nothing to download: you get an icon on your home screen and the site opens full screen, like your other apps.",
+        "install_copied": "Copied",
+        "install_copy": "Copy link",
+        "install_hints": {
+            "ios-safari": '<ol class="install-steps"><li>Tap Share <svg class="install-glyph" aria-hidden="true"><use href="#i-share"/></svg> in Safari’s toolbar. If you cannot see it, tap ⋯ first.</li><li>Choose “Add to Home Screen”.</li><li>Tap “Add”.</li></ol><p class="install-note">Opened inside another app? Open in Safari first and try again.</p>',
+            "ios-other": '<ol class="install-steps"><li>Tap Share <svg class="install-glyph" aria-hidden="true"><use href="#i-share"/></svg> in the address bar or browser menu.</li><li>Choose “Add to Home Screen”, then “Add”.</li></ol>',
+            "in-app": '<p class="install-note">You are in another app’s browser, which cannot install sites.</p><ol class="install-steps"><li>Tap ⋯ or ⋮ and open the page in Safari or Chrome.</li><li>Tap “Install app” again there.</li></ol><p class="install-copy"><code data-install-url></code> <button class="btn sm" type="button" data-install-copy data-copied="Copied">Copy link</button><span class="sr-only" role="status" data-install-status></span></p>',
+            "android-firefox": '<ol class="install-steps"><li>Tap Firefox’s ⋮ menu.</li><li>Choose “Install” or “Add to Home screen”.</li><li>Confirm.</li></ol>',
+            "samsung": '<ol class="install-steps"><li>If the address bar shows an install icon, tap it.</li><li>Otherwise open the ≡ menu and add the page to the Home screen.</li></ol>',
+            "android": '<ol class="install-steps"><li>Tap the browser menu (⋮, top right).</li><li>Choose “Install app” or “Add to Home screen”.</li><li>Confirm.</li></ol>',
+            "desktop": '<ul class="install-list"><li>Chrome and Edge: click the install icon in the address bar.</li><li>Safari on Mac: File menu → “Add to Dock”.</li><li>On your phone: open the site there and tap “Install app”.</li></ul>',
+        },
+    },
+}
+
+ROUTES = {
+    "home": {"pt": "/", "en": "/en/"},
+    "group": {"pt": "/grupo/", "en": "/en/group/"},
+    "privacy": {"pt": "/privacidade/", "en": "/en/privacy/"},
+}
+
+
+def esc(s: str) -> str:
+    return html.escape(s, quote=True)
+
+
+def jsonld_home(lang: str) -> str:
+    t = T[lang]
+    data = {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Cabo Solto",
+        "alternateName": "Caça aos Postos",
+        "description": t["home_desc"],
+        "url": ORIGIN + ROUTES["home"][lang],
+        "inLanguage": t["html_lang"],
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "isAccessibleForFree": True,
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+        "keywords": (
+            "cabo solto, caça aos postos, #caçaaospostos, jogo ao ar livre, geocaching, peddy-paper, carros elétricos, postos de carregamento"
+            if lang == "pt"
+            else "cabo solto, caça aos postos, #caçaaospostos, outdoor game, geocaching, scavenger hunt, electric cars, EV chargers Portugal"
+        ),
+        "publisher": {
+            "@type": "Organization",
+            "name": "O Carro Elétrico",
+            "url": "https://ocarroeletrico.com",
+        },
+    }
+    return json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+
+
+def render_install_markup(lang: str) -> str:
+    t = T[lang]
+    hints = "\n".join(
+        f'    <div data-install-hint="{k}" hidden>{v}</div>'
+        for k, v in t["install_hints"].items()
+    )
+    return f"""<div class="install-bar" id="install-bar" data-install-key="cabosolto-install" data-install-defer hidden>
+  <img src="/mascot.svg" alt="" width="42" height="48">
+  <p><strong>{esc(t["install_bar_title"])}</strong> {esc(t["install_bar_sub"])}</p>
+  <button class="btn sm primary" type="button" data-install-open>{esc(t["install_btn"])}</button>
+  <button class="install-x" type="button" data-install-dismiss aria-label="{esc(t["install_later"])}">×</button>
+</div>
+<dialog class="install-dlg" id="install-dialog" closedby="any" aria-labelledby="install-title">
+  <svg hidden><symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14V3M8 7l4-4 4 4M7 10H5v11h14V10h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+  <div class="install-tile" aria-hidden="true"><img src="/mascot.svg" alt="" width="48" height="55"><span>Cabo Solto</span></div>
+  <h2 id="install-title">{esc(t["install_title"])}</h2>
+  <p class="install-lede">{esc(t["install_lede"])}</p>
+{hints}
+  <p class="install-actions"><button class="btn" type="button" data-install-close>{esc(t["install_close"])}</button></p>
+</dialog>"""
+
+
+def render_page(
+    *,
+    lang: str,
+    page_key: str | None,
+    title: str,
+    description: str,
+    body: str,
+    extra_css: tuple[str, ...] = (),
+    jsonld: str | None = None,
+    noindex: bool = False,
+    defer_vizinho: bool = False,
+) -> str:
+    t = T[lang]
+    other = "en" if lang == "pt" else "pt"
+    pt_path = ROUTES[page_key]["pt"] if page_key else "/"
+    en_path = ROUTES[page_key]["en"] if page_key else "/en/"
+    cur_path = ROUTES[page_key][lang] if page_key else ""
+    canon_html = ""
+    if page_key and not noindex:
+        canon_html = (
+            f'\n<link rel="canonical" href="{ORIGIN}{cur_path}">'
+            f'\n<link rel="alternate" hreflang="pt-PT" href="{ORIGIN}{pt_path}">'
+            f'\n<link rel="alternate" hreflang="en" href="{ORIGIN}{en_path}">'
+            f'\n<link rel="alternate" hreflang="x-default" href="{ORIGIN}{pt_path}">'
+        )
+    robots_meta = '\n<meta name="robots" content="noindex">' if noindex else ""
+    og_url = ORIGIN + (cur_path or "/")
+    css_links = "\n".join(f'<link rel="stylesheet" href="{href}">' for href in ("/site.css", "/vizinho.css", *extra_css))
+    ld_html = f'\n<script type="application/ld+json">{jsonld}</script>' if jsonld else ""
+    body_attr = " data-vizinho-defer" if defer_vizinho else ""
+
+    def nav_item(key: str, label: str) -> str:
+        href = ROUTES[key][lang]
+        cur = ' aria-current="page"' if page_key == key else ""
+        return f'<a href="{href}"{cur}>{esc(label)}</a>'
+
+    pt_cur = ' aria-current="page"' if lang == "pt" else ""
+    en_cur = ' aria-current="page"' if lang == "en" else ""
+    oop_url = "https://olhaoposto.ocarroeletrico.com/" if lang == "pt" else "https://olhaoposto.ocarroeletrico.com/en"
+    oce_url = "https://ocarroeletrico.com/" if lang == "pt" else "https://ocarroeletrico.com/en/"
+
+    return f"""<!DOCTYPE html>
+<html lang="{t["html_lang"]}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">
+<meta name="color-scheme" content="light dark">
+<script src="/boot.js"></script>
+<title>{esc(title)}</title>
+<meta name="description" content="{esc(description)}">{robots_meta}{canon_html}
+<meta name="theme-color" content="#0d9488">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cabo Solto">
+<meta property="og:title" content="{esc(title)}">
+<meta property="og:description" content="{esc(description)}">
+<meta property="og:url" content="{og_url}">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/mascot.svg" type="image/svg+xml">
+<link rel="manifest" href="/site.webmanifest">
+{css_links}{ld_html}
+</head>
+<body{body_attr}>
+<a class="skip" href="#main">{esc(t["skip"])}</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand-link" href="{ROUTES["home"][lang]}">
+      <img src="/mascot.svg" alt="" width="40" height="46">
+      <span>
+        <span class="brand-name">Cabo Solto</span>
+        <span class="brand-sub">{esc(t["brand_sub"])}</span>
+      </span>
+    </a>
+    <nav class="main-nav" aria-label="{esc(t["nav_main"])}">
+      {nav_item("home", t["nav_game"])}
+      {nav_item("group", t["nav_group"])}
+      {nav_item("privacy", t["nav_privacy"])}
+    </nav>
+    <div class="header-controls">
+      <div class="lang-switch" role="group" aria-label="{esc(t["lang_label"])}">
+        <a href="{pt_path}" hreflang="pt-PT"{pt_cur}>PT</a>
+        <a href="{en_path}" hreflang="en"{en_cur}>EN</a>
+      </div>
+      <button class="prefs-btn" type="button" popovertarget="prefs-pop" aria-label="{esc(t["prefs_label"])}">{esc(t["prefs_btn"])}</button>
+    </div>
+  </div>
+  <div id="prefs-pop" popover="auto">
+    <p class="prefs-title">{esc(t["prefs_title"])}</p>
+    <div class="prefs-row">
+      <button class="prefs-opt" type="button" data-theme-choice="auto" aria-pressed="false">{esc(t["theme_auto"])}</button>
+      <button class="prefs-opt" type="button" data-theme-choice="light" aria-pressed="false">{esc(t["theme_light"])}</button>
+      <button class="prefs-opt" type="button" data-theme-choice="dark" aria-pressed="false">{esc(t["theme_dark"])}</button>
+    </div>
+  </div>
+</header>
+<main id="main" class="wrap">
+{body}
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <nav class="foot-nav" aria-label="{esc(t["nav_foot"])}">
+      <a href="{ROUTES["group"][lang]}">{esc(t["nav_group"])}</a>
+      <a href="{oce_url}" rel="noopener">ocarroeletrico.com</a>
+      <a href="https://postos.ocarroeletrico.com/" rel="noopener">Postos PT</a>
+      <a href="{oop_url}" rel="noopener">olh'o'posto</a>
+      <a href="{ROUTES["privacy"][lang]}">{esc(t["nav_privacy"])}</a>
+      <a href="{REPO_URL}" rel="noopener">{esc(t["foot_code"])}</a>
+      <button class="linkbtn" type="button" data-install-open>{esc(t["foot_install"])}</button>
+    </nav>
+    <p class="foot-credit">{t["foot_credit"]}</p>
+  </div>
+</footer>
+{render_install_markup(lang)}
+<script type="module" src="/app.js"></script>
+<script src="/install.js"></script>
+<script src="/vizinho.js" data-site="cabosolto" defer></script>
+</body>
+</html>
+"""
+
+
+def render_home_body(lang: str) -> str:
+    t = T[lang]
+    oop_url = "https://olhaoposto.ocarroeletrico.com/" if lang == "pt" else "https://olhaoposto.ocarroeletrico.com/en"
+    return f"""  <section class="hero">
+    <img class="hero-mascot" src="/mascot.svg" alt="{esc(t["mascot_alt"])}" width="88" height="102">
+    <div>
+      <h1>Cabo Solto</h1>
+      <p class="hero-tagline">{esc(t["brand_sub"])}</p>
+      <p class="hero-lead">{esc(t["home_lead"])}</p>
+    </div>
+  </section>
+  <section class="game-panel" aria-label="Cabo Solto — Caça aos Postos">
+    <div id="volta"></div>
+    <noscript><p class="note">{esc(t["noscript"])}</p></noscript>
+  </section>
+  <section class="info-section" aria-labelledby="how-h">
+    <h2 id="how-h">{esc(t["how_h"])}</h2>
+    <p>{esc(t["how_1"])}</p>
+    <p>{esc(t["how_2_a"])} <a href="{oop_url}" rel="noopener">olh'o'posto</a> {esc(t["how_2_b"])} <a href="https://postos.ocarroeletrico.com/confirmar.html" rel="noopener">Postos PT</a>. {esc(t["how_2_c"])} <a href="{t["oop_rank_url"]}" rel="noopener">{esc(t["how_2_rank"])}</a>, {esc(t["how_2_d"])}</p>
+    <h2>{esc(t["chat_h"])}</h2>
+    <p>{esc(t["chat_p"])} <a href="{t["ohmigo_url"]}" rel="noopener">{esc(t["chat_cta"])}</a></p>
+  </section>"""
+
+
+def render_group_body(lang: str, group: dict) -> str:
+    t = T[lang]
+    labels = group["labels"]
+    items = []
+    for site in group["sites"]:
+        sid = site["id"]
+        mascot = site["mascot"]
+        name = site["name"][lang]
+        desc = site["desc"][lang]
+        is_private = bool(site["private"])
+        note_html = f'\n          <p class="mate-note">{esc(site["note"][lang])}</p>' if "note" in site else ""
+        links = []
+        if site.get("url"):
+            links.append(
+                f'<a class="btn primary" href="{esc(site["url"])}" rel="noopener">{esc(labels["open"][lang])} →</a>'
+            )
+        icon = f'<svg class="g-ico" viewBox="0 0 24 24" aria-hidden="true">{LOCK_SVG if is_private else CODE_SVG}</svg>'
+        code_label = labels["private" if is_private else "code"][lang]
+        links.append(f'<a class="btn" href="{esc(site["repo"])}" rel="noopener">{icon}{esc(code_label)}</a>')
+        items.append(
+            f"""      <li class="mate m-{esc(sid)}">
+        <div class="mate-pic">
+          <img src="/{esc(mascot["file"])}" width="{mascot["width"]:d}" height="{mascot["height"]:d}" loading="lazy" alt="{esc(mascot["alt"][lang])}">
+        </div>
+        <div class="mate-bubble">
+          <p class="mate-host">{esc(site["host"])}</p>
+          <h2>{esc(name)}</h2>
+          <p>{esc(desc)}</p>{note_html}
+          <p class="mate-links">{" ".join(links)}</p>
+        </div>
+      </li>"""
+        )
+    return f"""  <section class="g-hero">
+    <img class="g-mascot" src="/mascot.svg" alt="{esc(t["mascot_alt"])}" width="112" height="129">
+    <div>
+      <p class="g-bubble">{esc(t["group_bubble"])}</p>
+      <h1>{esc(t["group_h1"])}</h1>
+      <p>{esc(t["group_lead"])}</p>
+    </div>
+  </section>
+  <ul class="mates">
+{chr(10).join(items)}
+  </ul>"""
+
+
+def render_privacy_body(lang: str) -> str:
+    t = T[lang]
+    blocks = "\n".join(f"    <h2>{esc(h)}</h2>\n    <p>{esc(p)}</p>" for h, p in t["priv_items"])
+    return f"""  <section class="info-section">
+    <h1>{esc(t["priv_h1"])}</h1>
+    <p class="hero-lead">{esc(t["priv_lead"])}</p>
+{blocks}
+  </section>"""
+
+
+def render_404_body() -> str:
+    return """  <section class="info-section">
+    <h1>404 — Cabo solto fora do mapa</h1>
+    <p>Esta página não existe. Volta ao início para planear a tua Caça aos Postos.</p>
+    <p>This page does not exist. Head back to the home page to plan your trip.</p>
+    <p class="mate-links">
+      <a class="btn primary" href="/">Ir para o início (PT)</a>
+      <a class="btn" href="/en/">Go home (EN)</a>
+    </p>
+  </section>"""
+
+
+def build_sitemap(today: str) -> str:
+    entries = []
+    for key in ("home", "group", "privacy"):
+        pt_url = ORIGIN + ROUTES[key]["pt"]
+        en_url = ORIGIN + ROUTES[key]["en"]
+        for loc in (pt_url, en_url):
+            entries.append(
+                f"""  <url>
+    <loc>{loc}</loc>
+    <lastmod>{today}</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-PT" href="{pt_url}"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{en_url}"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{pt_url}"/>
+  </url>"""
+            )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+        + "\n".join(entries)
+        + "\n</urlset>\n"
+    )
+
+
+def validate_out(out: Path) -> list[str]:
+    errs: list[str] = []
+    inline_script = re.compile(r"<script(?![^>]*\bsrc=)(?![^>]*type=[\"']application/ld\+json[\"'])", re.I)
+    inline_style_attr = re.compile(r"\sstyle\s*=", re.I)
+    banned_js = re.compile(
+        r"\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval)\b|\bnew\s+Function\b|\bFunction\s*\("
+    )
+    for html_file in sorted(out.rglob("*.html")):
+        txt = html_file.read_text(encoding="utf-8")
+        rel = html_file.relative_to(out)
+        if 'http-equiv="Content-Security-Policy"' not in txt:
+            errs.append(f"{rel}: missing CSP meta")
+        if inline_script.search(txt):
+            errs.append(f"{rel}: inline <script> violates strict script-src 'self'")
+        if inline_style_attr.search(txt):
+            errs.append(f"{rel}: inline style= attribute violates strict style-src 'self'")
+        if txt.count("<main ") != 1:
+            errs.append(f"{rel}: must have exactly one <main>")
+    for js_name in ("boot.js", "app.js", "nominatim.js"):
+        src = (out / js_name).read_text(encoding="utf-8")
+        m = banned_js.search(src)
+        if m:
+            errs.append(f"{js_name}: disallowed JS sink {m.group(0)!r}")
+    return errs
+
+
+def build(out: Path, check: bool) -> int:
+    group_path = BRAND / "group.json"
+    if not group_path.is_file():
+        print("error: brand/ submodule is empty; run git submodule update --init", file=sys.stderr)
+        return 1
+    group = json.loads(group_path.read_text(encoding="utf-8"))
+    if group.get("schema") != 1:
+        print(f"error: unsupported brand/group.json schema {group.get('schema')}", file=sys.stderr)
+        return 1
+
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+
+    # Brand kit files + mascots
+    (out / "grupo").mkdir(parents=True)
+    for svg in sorted((BRAND / "grupo").glob("*.svg")):
+        shutil.copy2(svg, out / "grupo" / svg.name)
+    for rel in BRAND_FILES:
+        dst = out / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(BRAND / rel, dst)
+
+    # Shared game engine/UI/CSS from repo root
+    for rel in VOLTA_FILES:
+        shutil.copy2(ROOT / rel, out / rel)
+
+    # Static site assets
+    for rel in STATIC_FILES:
+        shutil.copy2(SITE_SRC / rel, out / rel)
+
+    # site.css + per-site group colours from brand/group.json (no inline styles)
+    colour_rules = "\n".join(
+        f".m-{s['id']} {{ --c: {s['colour']}; }}" for s in group["sites"]
+    )
+    css = (SITE_SRC / "site.css").read_text(encoding="utf-8") + "\n/* Group colours from brand/group.json */\n" + colour_rules + "\n"
+    (out / "site.css").write_text(css, encoding="utf-8")
+
+    # Pages (PT and EN)
+    pages = [
+        (
+            out / "index.html",
+            render_page(
+                lang="pt",
+                page_key="home",
+                title=T["pt"]["home_title"],
+                description=T["pt"]["home_desc"],
+                body=render_home_body("pt"),
+                extra_css=("/volta.css",),
+                jsonld=jsonld_home("pt"),
+                defer_vizinho=True,
+            ),
+        ),
+        (
+            out / "en" / "index.html",
+            render_page(
+                lang="en",
+                page_key="home",
+                title=T["en"]["home_title"],
+                description=T["en"]["home_desc"],
+                body=render_home_body("en"),
+                extra_css=("/volta.css",),
+                jsonld=jsonld_home("en"),
+                defer_vizinho=True,
+            ),
+        ),
+        (
+            out / "grupo" / "index.html",
+            render_page(
+                lang="pt",
+                page_key="group",
+                title=T["pt"]["group_title"],
+                description=T["pt"]["group_desc"],
+                body=render_group_body("pt", group),
+            ),
+        ),
+        (
+            out / "en" / "group" / "index.html",
+            render_page(
+                lang="en",
+                page_key="group",
+                title=T["en"]["group_title"],
+                description=T["en"]["group_desc"],
+                body=render_group_body("en", group),
+            ),
+        ),
+        (
+            out / "privacidade" / "index.html",
+            render_page(
+                lang="pt",
+                page_key="privacy",
+                title=T["pt"]["priv_title"],
+                description=T["pt"]["priv_desc"],
+                body=render_privacy_body("pt"),
+            ),
+        ),
+        (
+            out / "en" / "privacy" / "index.html",
+            render_page(
+                lang="en",
+                page_key="privacy",
+                title=T["en"]["priv_title"],
+                description=T["en"]["priv_desc"],
+                body=render_privacy_body("en"),
+            ),
+        ),
+        (
+            out / "404.html",
+            render_page(
+                lang="pt",
+                page_key=None,
+                title="404 | Cabo Solto",
+                description="Página não encontrada.",
+                body=render_404_body(),
+                noindex=True,
+            ),
+        ),
+    ]
+    for path, content in pages:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    today = dt.date.today().isoformat()
+    (out / "sitemap.xml").write_text(build_sitemap(today), encoding="utf-8")
+
+    if check:
+        errs = validate_out(out)
+        if errs:
+            for e in errs:
+                print(f"error: {e}", file=sys.stderr)
+            return 1
+        print(f"ok: built and validated {len(pages)} pages in {out}")
+    else:
+        print(f"ok: built {len(pages)} pages in {out}")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description="Build the Cabo Solto static site.")
+    ap.add_argument("--out", default="_site", help="Output directory (default: _site)")
+    ap.add_argument("--check", action="store_true", help="Validate generated HTML/JS against CSP and markup rules")
+    args = ap.parse_args(argv)
+    out = Path(args.out)
+    if not out.is_absolute():
+        out = ROOT / out
+    return build(out, args.check)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

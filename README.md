@@ -1,60 +1,48 @@
-# Caça aos Postos (CAP)
+# Cabo Solto — Caça aos Postos
 
-Shared code for **Caça aos Postos** ("Volta"), the O Carro Elétrico group's outdoor trip game: give a starting point, a way of travelling, and a time budget, and get a round trip over EV charging locations that need a photo on [olh'o'posto](https://olhaoposto.ocarroeletrico.com/) or an answer on [Postos PT](https://postos.ocarroeletrico.com/).
+**Cabo Solto** (*Caça aos Postos*, `#caçaaospostos`) is the O Carro Elétrico group's outdoor trip game: give a starting point, a way of travelling, and a time budget, and get a round trip over EV charging locations in Portugal that need a photo on [olh'o'posto](https://olhaoposto.ocarroeletrico.com/) or an answer on [Postos PT](https://postos.ocarroeletrico.com/).
 
-One copy lives here; each web site serves its own copy from its own origin so strict same-origin CSPs hold with no build step, and MCP servers import the engine directly from the submodule.
+- **Website:** [https://cabosolto.ocarroeletrico.com/](https://cabosolto.ocarroeletrico.com/) (PT at `/`, EN at `/en/`, hosted on GitHub Pages)
+- **Shared engine:** `volta.js` is consumed directly by the MCP servers of [ohmigo](https://github.com/CarregaErvilhas/ohmigo-mcp) and [olh'o'posto](https://github.com/CarregaErvilhas/OlhaOPosto) via a pinned `cabosolto/` git submodule.
 
 ## The files
 
 | Path | What | Used by |
 | --- | --- | --- |
-| `volta.js` | Pure ES-module engine (no DOM, no network, no storage): mission merging, route planning, link encoding/decoding, maps links, and MCP answer formatting | `nap-dashboard`, `OlhaOPosto` (page and MCP), `ohmigo-mcp` (MCP) |
-| `volta-ui.js` | Page widget (`mount(root, { lang, geocode, sitesUrl, confirmUrl, load })`): form, stop-by-stop list, map-app selector, progress marks, and shareable `#v1=...` links | `nap-dashboard`, `OlhaOPosto` |
-| `volta.css` | Styles for `volta-ui.js`, built on each site's own CSS theme tokens with fallbacks | `nap-dashboard`, `OlhaOPosto` |
-| `SHA256SUMS` | SHA-256 digests of the three shipped files | `check.py` |
-| `check.py` | Stdlib-only verifier for this repo or a consumer's served copy (`--against <dir>`) | CI here and in each consumer |
-| `test/` | Node test suite (`volta.test.mjs`, `volta-ui.test.mjs`, and minimal fake DOM `dom.mjs`) | CI here |
+| `volta.js` | Pure ES-module engine (no DOM, no network, no storage): mission merging, route planning, link encoding/decoding, maps links, and MCP answer formatting | This site, `OlhaOPosto` MCP, `ohmigo-mcp` |
+| `volta-ui.js` | Page widget (`mount(root, { lang, geocode, sitesUrl, confirmUrl, load })`): form, stop-by-stop list, map-app selector, progress marks, and shareable `#v1=...` links | This site |
+| `volta.css` | Styles for `volta-ui.js`, using theme CSS custom properties | This site |
+| `site/` | Static site assets (`site.css`, `boot.js`, `app.js`, `nominatim.js`, `mascot.svg`, `site.webmanifest`, `CNAME`, `robots.txt`, `llms.txt`) | GitHub Pages build |
+| `scripts/build-site.py` | Stdlib-only static site generator (builds PT/EN pages, group page from `brand/group.json`, `sitemap.xml`, and validates strict CSP) | CI and Pages deploy |
+| `brand/` | Git submodule of [CarregaErvilhas/Brand](https://github.com/CarregaErvilhas/Brand) (Nunito font, group data, mascots, `install.js`, `vizinho.js`) | Site build |
+| `SHA256SUMS` | SHA-256 digests of `volta.js`, `volta-ui.js`, and `volta.css` | `check.py` |
+| `check.py` | Stdlib-only verifier for the kit or a built site (`--against <dir>`) | CI |
+| `test/` | Node test suite (`volta.test.mjs`, `volta-ui.test.mjs`, fake DOM `dom.mjs`) | CI |
 
-## How a consumer uses it
+## Local development & checks
 
-1. Add this repo as a git submodule at `cap/`, and add a `gitsubmodule` entry in `.github/dependabot.yml`.
-2. **Web sites** (`nap-dashboard`, `OlhaOPosto`): copy `volta.js`, `volta-ui.js`, and `volta.css` from `cap/` into the served directory (at build/deploy time or committed) and include both `https://olhaoposto.ocarroeletrico.com` and `https://postos.ocarroeletrico.com` in the page's `connect-src` CSP.
-3. **CI verification** (web sites): check out with submodules and run:
+```sh
+git submodule update --init
+python3 check.py
+node --test test/*.test.mjs
+python3 scripts/build-site.py --out _site --check
+python3 brand/check.py --against _site grupo install fonts vizinho
+python3 check.py --against _site
+```
 
-   ```sh
-   python3 cap/check.py --against <served dir>
-   ```
+When changing `volta.js`, `volta-ui.js`, or `volta.css`, regenerate checksums first with `python3 check.py --write-sums`.
 
-   It fails on any missing, symlinked, or modified file.
-4. **MCP servers** (`OlhaOPosto`, `ohmigo-mcp`): import directly from `cap/volta.js`.
+## How MCP consumers use `volta.js`
 
-## Releases
+1. Add this repo as a git submodule at `cabosolto/`, and include `gitsubmodule` in `.github/dependabot.yml`.
+2. Import directly from `cabosolto/volta.js` (e.g. `plan`, `missions`, `tripAnswer`, `LIMITS`, `SITES_URL`, `CONFIRM_URL`).
+3. Pass `page: 'https://cabosolto.ocarroeletrico.com/'` (or `/en/` for English) to `tripAnswer`.
 
-A release is a `vX.Y.Z` tag on `main`. Dependabot's `gitsubmodule` updater proposes the newest semver tag on the tracked branch, so consumer update PRs move only between releases.
+## Releases & Deployment
 
-- Major: removing/renaming a shipped file or a breaking change to `volta.js` / `volta-ui.js` exports.
-- Minor: new features or backwards-compatible options.
-- Patch: bug fixes, copy fixes, and styling fixes.
+- **Website:** deploys automatically to GitHub Pages on push to `main` (`.github/workflows/pages.yml`). One-time setup: GitHub Pages source "GitHub Actions", custom domain `cabosolto.ocarroeletrico.com` (CNAME to `carregaervilhas.github.io`).
+- **Engine releases:** tag `vX.Y.Z` on `main`. Dependabot proposes new semver tags weekly to MCP consumers.
 
-## Changing something
+## Licence & Contributing
 
-1. Edit the files and update tests in `test/`.
-2. Regenerate checksums and run all checks:
-
-   ```sh
-   python3 check.py --write-sums
-   python3 check.py
-   node --test test/*.test.mjs
-   ```
-
-3. Commit with `git commit -s` (see [Contributing](#contributing)).
-
-`volta.js`, `volta-ui.js`, and `volta.css` stay ASCII with English comments so they are byte-identical on every site. `volta.js` and `volta-ui.js` use zero inline styles and zero HTML-string sinks to stay compatible with strict same-origin CSPs.
-
-## Licence
-
-[MIT](LICENSE).
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Every commit carries a `Signed-off-by` line ([Developer Certificate of Origin](DCO)); `git commit -s` adds it. CI checks it with the group's shared DCO workflow.
+Code, tests, and documentation are licensed under [MIT](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md); every commit carries a DCO `Signed-off-by` line (`git commit -s`).

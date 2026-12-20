@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cabosolto.ocarroeletrico.com/sitemap.xml
