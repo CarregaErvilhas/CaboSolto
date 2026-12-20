@@ -240,3 +240,32 @@ test('tripAnswer: what each stop needs, where to send it, and the credit of a le
   const none = tripAnswer(plan([], { ...opts, minutes: 60 }), { ...opts, page: 'https://x/trip' });
   assert.deepEqual([none.stops, none.trip_page, none.google_maps], [[], undefined, undefined]);
 });
+
+test('missions & tripAnswer: avoids bare city or code names and formats city-only leads', () => {
+  const sites = [
+    ['CNF-1', ...at(1, 0), 1, 0, 'Aveiro', 'unconfirmed'],
+    ['OSM-w2', ...at(2, 0), 1, 0, null],
+    ['OSM-n3', ...at(3, 0), 1, 0, 'AGD-00036'],
+    ['OSM-n4', ...at(4, 0), 1, 0, 'Albergaria-a-Velha', 'unconfirmed'],
+  ];
+  const rows = [
+    row('CNF-1', 1, 0, { city: 'Aveiro', lead: { found: 'works' }, el: undefined }),
+    row('OSM-w2', 2, 0, { op: 'Charging Together', city: 'Vizela' }),
+    row('OSM-n3', 3, 0, { name: 'AGD-00036', address: 'Rua Nova, 5', op: 'DTE', city: 'Águeda' }),
+    row('OSM-n4', 4, 0, { city: 'Albergaria-a-Velha' }),
+  ];
+  const list = missions({ sites }, { rows });
+  const byId = new Map(list.map((p) => [p.id, p]));
+  assert.equal(byId.get('CNF-1').name, null);
+  assert.equal(byId.get('CNF-1').city, 'Aveiro');
+  assert.equal(byId.get('OSM-w2').name, 'Charging Together, Vizela');
+  assert.equal(byId.get('OSM-n3').name, 'Rua Nova, 5, Águeda');
+  assert.equal(byId.get('OSM-n4').name, null);
+  assert.equal(byId.get('OSM-n4').city, 'Albergaria-a-Velha');
+  const pt = tripAnswer(plan(list, { start: START, mode: 'foot', minutes: 60 }), { start: START, mode: 'foot', lang: 'pt', page: 'https://x/' });
+  const en = tripAnswer(plan(list, { start: START, mode: 'foot', minutes: 60 }), { start: START, mode: 'foot', lang: 'en', page: 'https://x/en/' });
+  assert.equal(pt.stops.find((s) => s.id === 'CNF-1').name, 'Poss\u00edvel posto em Aveiro');
+  assert.equal(en.stops.find((s) => s.id === 'CNF-1').name, 'Possible charger in Aveiro');
+  assert.equal(pt.stops.find((s) => s.id === 'OSM-w2').name, 'Charging Together, Vizela');
+  assert.equal(pt.stops.find((s) => s.id === 'OSM-n3').name, 'Rua Nova, 5, Águeda');
+});

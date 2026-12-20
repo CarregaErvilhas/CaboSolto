@@ -48,6 +48,8 @@ export function kmBetween(a, b) {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 const isPoint = (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+const CODE_RE = /^(?:MOBI-)?[A-Z]{3}-\d{4,5}$/i;
+const normName = (s) => (s ? String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() : '');
 
 // Every place worth a visit: { id, lat, lon, name, photo, maybe, asks }.
 // `maybe`: there may be no charger there. An ask: { id, text, tasks, lead, osm }.
@@ -99,7 +101,7 @@ export function missions(sites, confirm) {
     if (typeof id !== 'string' || !isPoint({ lat, lon })) continue;
     read++;
     const maybe = state === 'unconfirmed';
-    if (!(maybe && empty.has(id))) sitePlaces.add(put({ id, lat, lon, name: name || null, photo: !photo, maybe, asks: [] }));
+    if (!(maybe && empty.has(id))) sitePlaces.add(put({ id, lat, lon, name: name || null, city: null, photo: !photo, maybe, asks: [] }));
   }
   if (list.length && !read) throw new TypeError('sites');
   const oldNearest = (at) => {
@@ -122,11 +124,22 @@ export function missions(sites, confirm) {
     if (!r.oop || !text.length || isEmpty(r)) continue;
     let place = byId.get(r.oop) || nearest(r);
     if (!place) {
-      place = put({ id: r.oop, lat: r.lat, lon: r.lon, name: null, photo: false, maybe: !!r.lead, asks: [] });
+      place = put({ id: r.oop, lat: r.lat, lon: r.lon, name: null, city: null, photo: false, maybe: !!r.lead, asks: [] });
       const old = oldNearest(r);
       if (old) oldStation.set(place, { id: old.id, lat: old.lat, lon: old.lon, name: old.name, maybe: old.maybe });
     }
-    place.name = place.name || r.name || (r.lead && r.lead.place) || r.city || null;
+    if (r.city && !place.city) place.city = r.city;
+    const nCity = normName(place.city);
+    const rowName = r.name && !CODE_RE.test(r.name.trim()) ? r.name.trim() : null;
+    const rowAddr = r.address ? r.address.trim() : null;
+    const rowOp = r.op ? r.op.trim() : null;
+    const fromRow = rowName
+      || (r.lead && r.lead.place)
+      || (rowAddr && (!nCity || normName(rowAddr) !== nCity) ? (place.city && !normName(rowAddr).includes(nCity) ? `${rowAddr}, ${place.city}` : rowAddr) : null)
+      || (rowOp ? [rowOp, place.city].filter(Boolean).join(', ') : null);
+    const curIsCity = !!(place.name && nCity && normName(place.name) === nCity);
+    const curVague = !place.name || curIsCity || CODE_RE.test(place.name.trim());
+    if (curVague) place.name = fromRow || (curIsCity ? null : place.name) || null;
     place.asks.push({ id: r.oop, text, tasks: r.tasks || [], lead: !!r.lead, osm: r.el || null });
   }
   return all.filter((p) => p.photo || p.asks.length);
@@ -376,7 +389,10 @@ export function tripAnswer(trip, { start, mode, lang = 'pt', page }) {
       return {
         n: i + 1,
         id: p.id,
-        name: p.name,
+        name: p.name || (p.city
+          ? (p.maybe ? (lang === 'en' ? `Possible charger in ${p.city}` : `Poss\u00edvel posto em ${p.city}`)
+            : (lang === 'en' ? `Charger in ${p.city}` : `Posto em ${p.city}`))
+          : null),
         lat: p.lat,
         lon: p.lon,
         km_from_previous: round(p.legKm),
