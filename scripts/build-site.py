@@ -75,7 +75,7 @@ T = {
         "theme_light": "Claro",
         "theme_dark": "Escuro",
         "brand_sub": "Caça aos Postos",
-        "mascot_alt": "O cabo verde-água do Cabo Solto, enrolado, com cara e um raio amarelo",
+        "mascot_alt": "O cabo verde-petróleo escuro do Cabo Solto, enrolado, com ar determinado, uma bússola numa mão e um raio amarelo",
         "home_title": "Cabo Solto — Caça aos Postos",
         "home_desc": "Caça aos Postos: jogo ao ar livre de geocaching elétrico. Escolhe o tempo e recebe uma volta pelos postos sem foto ou por confirmar. #caçaaospostos",
         "home_lead": "Escolhemos postos perto de ti a que falta uma foto ou uma resposta. Vais, vês e contas.",
@@ -145,7 +145,7 @@ T = {
         "theme_light": "Light",
         "theme_dark": "Dark",
         "brand_sub": "Caça aos Postos",
-        "mascot_alt": "Cabo Solto's teal coiled charging cable, with a face and a yellow lightning bolt",
+        "mascot_alt": "Cabo Solto's dark petrol-teal coiled charging cable, with a determined expression, a compass in one hand and a yellow lightning bolt",
         "home_title": "Cabo Solto — Caça aos Postos",
         "home_desc": "Caça aos Postos: an outdoor EV geocaching game in Portugal. Pick your time and get a route over chargers needing photos or checks. #caçaaospostos",
         "home_lead": "We pick chargers near you that need a photo or an answer. You go, look and tell us.",
@@ -313,7 +313,7 @@ def render_page(
 <script src="/boot.js"></script>
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(description)}">{robots_meta}{canon_html}
-<meta name="theme-color" content="#0d9488">
+<meta name="theme-color" content="#0f5c59">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cabo Solto">
 <meta property="og:title" content="{esc(title)}">
