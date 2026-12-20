@@ -48,6 +48,10 @@ export function kmBetween(a, b) {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 const isPoint = (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+const CODE_RE = /^(?:MOBI-)?[A-Z]{3}-\d{4,5}$/i;
+const textOf = (v) => (typeof v === 'string' ? v.trim() || null : null);
+const normName = (s) => (s ? String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() : '');
+const hasCityWord = (addr, nCity) => nCity !== '' && ` ${normName(addr)} `.includes(` ${nCity} `);
 
 // Every place worth a visit: { id, lat, lon, name, photo, maybe, asks }.
 // `maybe`: there may be no charger there. An ask: { id, text, tasks, lead, osm }.
@@ -91,6 +95,9 @@ export function missions(sites, confirm) {
   const list = (sites && sites.sites) || [];
   let read = 0;
   const sitePlaces = new Set();
+  // Priority of a place's current name: 0 = none/vague, 1 = operator fallback,
+  // 2 = address fallback, 3 = descriptive name (never overwritten by fallbacks).
+  const nameRank = new WeakMap();
   // The ones with a photo too: a question belongs to the same place before and
   // after its photo, or a shared trip would lose it.
   for (const s of list) {
@@ -99,7 +106,12 @@ export function missions(sites, confirm) {
     if (typeof id !== 'string' || !isPoint({ lat, lon })) continue;
     read++;
     const maybe = state === 'unconfirmed';
-    if (!(maybe && empty.has(id))) sitePlaces.add(put({ id, lat, lon, name: name || null, photo: !photo, maybe, asks: [] }));
+    const clean = textOf(name);
+    if (!(maybe && empty.has(id))) {
+      const p = put({ id, lat, lon, name: clean, city: null, photo: !photo, maybe, asks: [] });
+      sitePlaces.add(p);
+      nameRank.set(p, clean && !CODE_RE.test(clean) ? 3 : 0);
+    }
   }
   if (list.length && !read) throw new TypeError('sites');
   const oldNearest = (at) => {
@@ -122,11 +134,40 @@ export function missions(sites, confirm) {
     if (!r.oop || !text.length || isEmpty(r)) continue;
     let place = byId.get(r.oop) || nearest(r);
     if (!place) {
-      place = put({ id: r.oop, lat: r.lat, lon: r.lon, name: null, photo: false, maybe: !!r.lead, asks: [] });
+      place = put({ id: r.oop, lat: r.lat, lon: r.lon, name: null, city: null, photo: false, maybe: !!r.lead, asks: [] });
+      nameRank.set(place, 0);
       const old = oldNearest(r);
       if (old) oldStation.set(place, { id: old.id, lat: old.lat, lon: old.lon, name: old.name, maybe: old.maybe });
     }
-    place.name = place.name || r.name || (r.lead && r.lead.place) || r.city || null;
+    const rowCity = textOf(r.city);
+    if (rowCity && !place.city) place.city = rowCity;
+    const nCity = normName(place.city);
+    if (place.name && nCity && normName(place.name) === nCity) {
+      place.name = null;
+      nameRank.set(place, 0);
+    }
+    const rawName = textOf(r.name);
+    const rowName = rawName && !CODE_RE.test(rawName) && (!nCity || normName(rawName) !== nCity) ? rawName : null;
+    const rawLead = textOf(r.lead && r.lead.place);
+    const leadPlace = rawLead && (!nCity || normName(rawLead) !== nCity) ? rawLead : null;
+    const rowAddr = textOf(r.address);
+    const rowOp = textOf(r.op);
+    let cand = null;
+    let rank = 0;
+    if (rowName || leadPlace) {
+      cand = rowName || leadPlace;
+      rank = 3;
+    } else if (rowAddr && (!nCity || normName(rowAddr) !== nCity)) {
+      cand = place.city && !hasCityWord(rowAddr, nCity) ? `${rowAddr}, ${place.city}` : rowAddr;
+      rank = 2;
+    } else if (rowOp) {
+      cand = [rowOp, place.city].filter(Boolean).join(', ');
+      rank = 1;
+    }
+    if (cand && rank > (nameRank.get(place) || 0)) {
+      place.name = cand;
+      nameRank.set(place, rank);
+    }
     place.asks.push({ id: r.oop, text, tasks: r.tasks || [], lead: !!r.lead, osm: r.el || null });
   }
   return all.filter((p) => p.photo || p.asks.length);
@@ -376,7 +417,10 @@ export function tripAnswer(trip, { start, mode, lang = 'pt', page }) {
       return {
         n: i + 1,
         id: p.id,
-        name: p.name,
+        name: p.name || (p.city
+          ? (p.maybe ? (lang === 'en' ? `Possible charger in ${p.city}` : `Poss\u00edvel posto em ${p.city}`)
+            : (lang === 'en' ? `Charger in ${p.city}` : `Posto em ${p.city}`))
+          : null),
         lat: p.lat,
         lon: p.lon,
         km_from_previous: round(p.legKm),

@@ -41,7 +41,7 @@ const T = {
     nextIn: 'Pr\u00f3xima paragem no {app}', backIn: 'Voltar \u00e0 partida no {app}', openIn: 'Abrir no {app}',
     wholeOnly: 'S\u00f3 o Google Maps abre a volta toda com todas as paragens; as outras apps abrem uma paragem de cada vez.',
     next: 'A seguir', done: 'Feita', skipped: 'Saltada', photo: 'Falta uma foto', ask: 'Falta uma resposta', both: 'Faltam uma foto e uma resposta', end: 'De volta \u00e0 partida', maybe: 'Pode n\u00e3o haver aqui nenhum posto.',
-    leg: '{km} km, {t}', noName: 'Posto {id}', says: 'O que falta saber', by: 'Nota de', on: 'no mapa Ca\u00e7a aos Postos', osmNote: 'Nota no OpenStreetMap',
+    leg: '{km} km, {t}', noName: 'Posto {id}', noNameCity: 'Posto em {city}', maybeCity: 'Poss\u00edvel posto em {city}', says: 'O que falta saber', by: 'Nota de', on: 'no mapa Ca\u00e7a aos Postos', osmNote: 'Nota no OpenStreetMap',
     nav: 'Ir', send: 'Enviar foto', answer: 'Responder', page: 'Ver a p\u00e1gina', mark: 'Feita', skip: 'Saltar', undo: 'Repor', more: 'Op\u00e7\u00f5es', of: '{a}: {b}',
     min: '{n} min', h: '{h} h', hm: '{h} h {m}',
   },
@@ -68,7 +68,7 @@ const T = {
     nextIn: 'Next stop in {app}', backIn: 'Back to the start in {app}', openIn: 'Open in {app}',
     wholeOnly: 'Only Google Maps opens the whole trip with every stop; other apps open one stop at a time.',
     next: 'Next', done: 'Done', skipped: 'Skipped', photo: 'Needs a photo', ask: 'Needs an answer', both: 'Needs a photo and an answer', end: 'Back to the start', maybe: 'There may be no charger here.',
-    leg: '{km} km, {t}', noName: 'Station {id}', says: 'What we need to know', by: 'Note by', on: 'on the Ca\u00e7a aos Postos map', osmNote: 'Note on OpenStreetMap',
+    leg: '{km} km, {t}', noName: 'Station {id}', noNameCity: 'Charger in {city}', maybeCity: 'Possible charger in {city}', says: 'What we need to know', by: 'Note by', on: 'on the Ca\u00e7a aos Postos map', osmNote: 'Note on OpenStreetMap',
     nav: 'Go', send: 'Send a photo', answer: 'Answer', page: 'See the page', mark: 'Done', skip: 'Skip', undo: 'Undo', more: 'Options', of: '{a}: {b}',
     min: '{n} min', h: '{h} h', hm: '{h} h {m}',
   },
@@ -355,7 +355,7 @@ export function mount(root, {
     function card(s, i) {
       const state = marks[s.id] === 'blind' ? 'done' : marks[s.id];
       const isNext = s.id === nextId();
-      const name = s.name || fill(t.noName, s);
+      const name = s.name || (s.city ? fill(s.maybe ? t.maybeCity : t.noNameCity, s) : fill(t.noName, s));
       const go = sendLinks(s, code);
       const about = (a) => fill(t.of, { a, b: name });
       const need = s.photo && s.asks.length ? t.both : s.photo ? t.photo : t.ask;
