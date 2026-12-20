@@ -49,3 +49,13 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Tells the IndexNow engines what to crawl again after a deploy. The job lives
+  # in OCarroEletrico so the group's sites share one copy (its docs/shared-ci.md).
+  indexnow:
+    needs: deploy
+    if: github.event_name == 'push'
+    uses: CarregaErvilhas/OCarroEletrico/.github/workflows/indexnow.yml@6a7baafa7d21b699c0227df0de3a1f8cb9a80923 # main
+    with:
+      host: cabosolto.ocarroeletrico.com
+      key: 5162276ff8f52857dee877725610e84e
