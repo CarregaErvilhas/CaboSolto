@@ -105,9 +105,9 @@ def against(target):
         if link is not None:
             err(f"{link}: must not be a symlink")
         elif not copy.is_file():
-            err(f"{copy}: missing (copy {f} from cap/)")
+            err(f"{copy}: missing (copy {f} from CaboSolto)")
         elif sha256(copy) != sha256(ROOT / f):
-            err(f"{copy}: differs from cap/{f}")
+            err(f"{copy}: differs from CaboSolto/{f}")
 
 
 def main(argv):

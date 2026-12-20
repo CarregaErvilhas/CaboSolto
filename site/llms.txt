@@ -1,0 +1,18 @@
+# Cabo Solto — Caça aos Postos
+
+> Jogo ao ar livre do grupo O Carro Elétrico, no espírito do geocaching (#caçaaospostos): diz de onde sais, como vais (a pé, micro mobilidade ou motorizado) e quanto tempo tens, e recebe uma volta pelos postos de carregamento em Portugal que precisam de foto no olh'o'posto ou de confirmação no Postos PT.
+
+O cálculo da volta corre no dispositivo do utilizador: o ponto de partida nunca é guardado nem enviado aos nossos servidores. O motor partilhado (`volta.js`) vive neste repositório e é também usado pelos servidores MCP do [ohmigo](https://ohmigo.ocarroeletrico.com/) e do [olh'o'posto](https://olhaoposto.ocarroeletrico.com/).
+
+## Páginas
+
+- [Jogar (PT)](https://cabosolto.ocarroeletrico.com/): planear uma volta de Caça aos Postos em português
+- [Play (EN)](https://cabosolto.ocarroeletrico.com/en/): plan a Caça aos Postos trip in English
+- [O grupo](https://cabosolto.ocarroeletrico.com/grupo/): todos os sites do grupo O Carro Elétrico
+- [Privacidade](https://cabosolto.ocarroeletrico.com/privacidade/): o que fica no navegador e o que nunca sai do telemóvel
+
+## Fontes de dados e código
+
+- [Código no GitHub](https://github.com/CarregaErvilhas/CaboSolto): motor `volta.js`, interface `volta-ui.js`, estilos `volta.css` e este site (MIT)
+- [olh'o'posto](https://olhaoposto.ocarroeletrico.com/api/v1/sites): lista pública dos postos sem foto
+- [Postos PT](https://postos.ocarroeletrico.com/data/confirmar.json): lista pública das dúvidas por confirmar no local

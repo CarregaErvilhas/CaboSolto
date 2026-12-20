@@ -1,0 +1,18 @@
+{
+  "name": "Cabo Solto — Caça aos Postos",
+  "short_name": "Cabo Solto",
+  "description": "Jogo ao ar livre de fotos e confirmação de postos de carregamento em Portugal.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6faf9",
+  "theme_color": "#0f5c59",
+  "icons": [
+    {
+      "src": "/mascot.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
