@@ -532,7 +532,7 @@ def validate_out(out: Path) -> list[str]:
     if key_file.read_text(encoding="utf-8").strip() != INDEXNOW_KEY:
         errs.append(f"{key_file.name}: content must be the IndexNow key")
     workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
-    if f"key: {INDEXNOW_KEY}\n" not in workflow:
+    if re.findall(r"^[ \t]*key:[ \t]*(\S+)[ \t]*$", workflow, re.M) != [INDEXNOW_KEY]:
         errs.append("pages.yml: IndexNow key differs from INDEXNOW_KEY")
     for js_name in ("boot.js", "app.js", "nominatim.js"):
         src = (out / js_name).read_text(encoding="utf-8")
