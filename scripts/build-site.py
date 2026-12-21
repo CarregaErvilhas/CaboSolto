@@ -21,6 +21,10 @@ SITE_SRC = ROOT / "site"
 BRAND = ROOT / "brand"
 ORIGIN = "https://cabosolto.ocarroeletrico.com"
 REPO_URL = "https://github.com/CarregaErvilhas/CaboSolto"
+# Public by design: IndexNow reads /<key>.txt to check who controls the host.
+# .github/workflows/pages.yml submits with the same key, and the shared workflow
+# reads this file first: with another key it stops before submitting.
+INDEXNOW_KEY = "5162276ff8f52857dee877725610e84e"
 
 CSP = (
     "default-src 'none'; "
@@ -53,6 +57,9 @@ STATIC_FILES = (
     "CNAME",
     "robots.txt",
     "llms.txt",
+    "og-pt.png",
+    "og-en.png",
+    f"{INDEXNOW_KEY}.txt",
 )
 
 CODE_SVG = '<path d="M8 7 3 12l5 5M16 7l5 5-5 5M14 4l-4 16"/>'
@@ -76,6 +83,7 @@ T = {
         "theme_dark": "Escuro",
         "brand_sub": "Caça aos Postos",
         "mascot_alt": "O cabo verde-petróleo escuro do Cabo Solto, enrolado, com ar determinado, uma bússola numa mão e um raio amarelo",
+        "og_alt": "A mascote do Cabo Solto ao lado da frase «Dá uma volta pelos postos a que falta uma foto.»",
         "home_title": "Cabo Solto — Caça aos Postos",
         "home_desc": "Caça aos Postos: jogo ao ar livre de geocaching elétrico. Escolhe o tempo e recebe uma volta pelos postos sem foto ou por confirmar. #caçaaospostos",
         "home_lead": "Escolhemos postos perto de ti a que falta uma foto ou uma resposta. Vais, vês e contas.",
@@ -146,6 +154,7 @@ T = {
         "theme_dark": "Dark",
         "brand_sub": "Caça aos Postos",
         "mascot_alt": "Cabo Solto's dark petrol-teal coiled charging cable, with a determined expression, a compass in one hand and a yellow lightning bolt",
+        "og_alt": "Cabo Solto's mascot next to the words “Take a trip past chargers that need a photo.”",
         "home_title": "Cabo Solto — Caça aos Postos",
         "home_desc": "Caça aos Postos: an outdoor EV geocaching game in Portugal. Pick your time and get a route over chargers needing photos or checks. #caçaaospostos",
         "home_lead": "We pick chargers near you that need a photo or an answer. You go, look and tell us.",
@@ -319,7 +328,11 @@ def render_page(
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(description)}">
 <meta property="og:url" content="{og_url}">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="{ORIGIN}/og-{lang}.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{esc(t["og_alt"])}">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/mascot.svg" type="image/svg+xml">
 <link rel="manifest" href="/site.webmanifest">
 {css_links}{ld_html}
@@ -516,6 +529,9 @@ def validate_out(out: Path) -> list[str]:
             errs.append(f"{rel}: inline style= attribute violates strict style-src 'self'")
         if txt.count("<main ") != 1:
             errs.append(f"{rel}: must have exactly one <main>")
+    key_file = out / f"{INDEXNOW_KEY}.txt"
+    if key_file.read_text(encoding="utf-8").strip() != INDEXNOW_KEY:
+        errs.append(f"{key_file.name}: content must be the IndexNow key")
     for js_name in ("boot.js", "app.js", "nominatim.js"):
         src = (out / js_name).read_text(encoding="utf-8")
         m = banned_js.search(src)

@@ -12,8 +12,9 @@
 | `volta.js` | Pure ES-module engine (no DOM, no network, no storage): mission merging, route planning, link encoding/decoding, maps links, and MCP answer formatting | This site, `OlhaOPosto` MCP, `ohmigo-mcp` |
 | `volta-ui.js` | Page widget (`mount(root, { lang, geocode, sitesUrl, confirmUrl, load })`): form, stop-by-stop list, map-app selector, progress marks, and shareable `#v1=...` links | This site |
 | `volta.css` | Styles for `volta-ui.js`, using theme CSS custom properties | This site |
-| `site/` | Static site assets (`site.css`, `boot.js`, `app.js`, `nominatim.js`, `mascot.svg`, `site.webmanifest`, `CNAME`, `robots.txt`, `llms.txt`) | GitHub Pages build |
+| `site/` | Static site assets (`site.css`, `boot.js`, `app.js`, `nominatim.js`, `mascot.svg`, `site.webmanifest`, `CNAME`, `robots.txt`, `llms.txt`, the `og-*.png` link-preview images and the IndexNow key file) | GitHub Pages build |
 | `scripts/build-site.py` | Stdlib-only static site generator (builds PT/EN pages, group page from `brand/group.json`, `sitemap.xml`, and validates strict CSP) | CI and Pages deploy |
+| `scripts/make-og-image.py` | Draws `site/og-pt.png` and `site/og-en.png` with a local Chromium. Run by hand when the mascot or the text changes | Nobody at build time |
 | `brand/` | Git submodule of [CarregaErvilhas/Brand](https://github.com/CarregaErvilhas/Brand) (Nunito font, group data, mascots, `install.js`, `vizinho.js`) | Site build |
 | `SHA256SUMS` | SHA-256 digests of `volta.js`, `volta-ui.js`, and `volta.css` | `check.py` |
 | `check.py` | Stdlib-only verifier for the kit or a built site (`--against <dir>`) | CI |
@@ -40,7 +41,7 @@ When changing `volta.js`, `volta-ui.js`, or `volta.css`, regenerate checksums fi
 
 ## Releases & Deployment
 
-- **Website:** deploys automatically to GitHub Pages on push to `main` (`.github/workflows/pages.yml`). One-time setup: GitHub Pages source "GitHub Actions", custom domain `cabosolto.ocarroeletrico.com` (CNAME to `carregaervilhas.github.io`).
+- **Website:** deploys automatically to GitHub Pages on push to `main` (`.github/workflows/pages.yml`). One-time setup: GitHub Pages source "GitHub Actions", custom domain `cabosolto.ocarroeletrico.com` (CNAME to `carregaervilhas.github.io`). After each push deploy, the `indexnow` job submits the sitemap with the group's shared workflow (`docs/shared-ci.md` in OCarroEletrico).
 - **Engine releases:** tag `vX.Y.Z` on `main`. Dependabot proposes new semver tags weekly to MCP consumers.
 
 ## Licence & Contributing
