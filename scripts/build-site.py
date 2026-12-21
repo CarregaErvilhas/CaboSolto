@@ -22,7 +22,8 @@ BRAND = ROOT / "brand"
 ORIGIN = "https://cabosolto.ocarroeletrico.com"
 REPO_URL = "https://github.com/CarregaErvilhas/CaboSolto"
 # Public by design: IndexNow reads /<key>.txt to check who controls the host.
-# .github/workflows/pages.yml submits with the same key.
+# .github/workflows/pages.yml submits with the same key, and the shared workflow
+# reads this file first: with another key it stops before submitting.
 INDEXNOW_KEY = "5162276ff8f52857dee877725610e84e"
 
 CSP = (
@@ -531,9 +532,6 @@ def validate_out(out: Path) -> list[str]:
     key_file = out / f"{INDEXNOW_KEY}.txt"
     if key_file.read_text(encoding="utf-8").strip() != INDEXNOW_KEY:
         errs.append(f"{key_file.name}: content must be the IndexNow key")
-    workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
-    if re.findall(r"^[ \t]*key:[ \t]*(\S+)[ \t]*$", workflow, re.M) != [INDEXNOW_KEY]:
-        errs.append("pages.yml: IndexNow key differs from INDEXNOW_KEY")
     for js_name in ("boot.js", "app.js", "nominatim.js"):
         src = (out / js_name).read_text(encoding="utf-8")
         m = banned_js.search(src)
