@@ -155,7 +155,7 @@ T = {
         "brand_sub": "Caça aos Postos",
         "mascot_alt": "Cabo Solto's dark petrol-teal coiled charging cable, with a determined expression, a compass in one hand and a yellow lightning bolt",
         "og_alt": "Cabo Solto's mascot next to the words “Take a trip past chargers that need a photo.”",
-        "home_title": "Cabo Solto — Caça aos Postos",
+        "home_title": "Cabo Solto — the EV charger photo hunt in Portugal",
         "home_desc": "Caça aos Postos: an outdoor EV geocaching game in Portugal. Pick your time and get a route over chargers needing photos or checks. #caçaaospostos",
         "home_lead": "We pick chargers near you that need a photo or an answer. You go, look and tell us.",
         "how_h": "How to play",
@@ -188,7 +188,7 @@ T = {
         ],
         "foot_code": "Code on GitHub",
         "foot_install": "Install app",
-        "foot_credit": '© O Carro Elétrico · Data: <a href="https://olhaoposto.ocarroeletrico.com/en">olh\'o\'posto</a>, <a href="https://postos.ocarroeletrico.com/">Postos PT</a>, © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors · Leads from <a href="https://umap.openstreetmap.fr/pt-pt/map/caca-aos-postos-de-carregamento_1386222" rel="noopener">Caça aos Postos</a> (Alexandre Moleiro) · Typeface Nunito (<a href="/fonts/OFL-Nunito.txt">SIL OFL 1.1</a>).',
+        "foot_credit": '© O Carro Elétrico · Data: <a href="https://olhaoposto.ocarroeletrico.com/en/">olh\'o\'posto</a>, <a href="https://postos.ocarroeletrico.com/">Postos PT</a>, © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors · Leads from <a href="https://umap.openstreetmap.fr/pt-pt/map/caca-aos-postos-de-carregamento_1386222" rel="noopener">Caça aos Postos</a> (Alexandre Moleiro) · Typeface Nunito (<a href="/fonts/OFL-Nunito.txt">SIL OFL 1.1</a>).',
         "install_bar_title": "Cabo Solto as an app",
         "install_bar_sub": "On your home screen, no app store, no download.",
         "install_btn": "Install",
@@ -309,7 +309,7 @@ def render_page(
 
     pt_cur = ' aria-current="page"' if lang == "pt" else ""
     en_cur = ' aria-current="page"' if lang == "en" else ""
-    oop_url = "https://olhaoposto.ocarroeletrico.com/" if lang == "pt" else "https://olhaoposto.ocarroeletrico.com/en"
+    oop_url = "https://olhaoposto.ocarroeletrico.com/" if lang == "pt" else "https://olhaoposto.ocarroeletrico.com/en/"
     oce_url = "https://ocarroeletrico.com/" if lang == "pt" else "https://ocarroeletrico.com/en/"
 
     return f"""<!DOCTYPE html>
@@ -398,7 +398,7 @@ def render_page(
 
 def render_home_body(lang: str) -> str:
     t = T[lang]
-    oop_url = "https://olhaoposto.ocarroeletrico.com/" if lang == "pt" else "https://olhaoposto.ocarroeletrico.com/en"
+    oop_url = "https://olhaoposto.ocarroeletrico.com/" if lang == "pt" else "https://olhaoposto.ocarroeletrico.com/en/"
     return f"""  <section class="hero">
     <img class="hero-mascot" src="/mascot.svg" alt="{esc(t["mascot_alt"])}" width="88" height="102">
     <div>
