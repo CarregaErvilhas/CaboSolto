@@ -31,7 +31,7 @@ TEXT = {
 def page(lang: str) -> str:
     html_lang, headline = TEXT[lang]
     font = (ROOT / "brand/fonts/nunito-latin.woff2").as_uri()
-    mascot = (ROOT / "site/mascot.svg").as_uri()
+    mascot = (ROOT / "brand/grupo/cabosolto.svg").as_uri()
     return f"""<!DOCTYPE html><html lang="{html_lang}"><meta charset="utf-8"><style>
 @font-face {{ font-family: Nunito; src: url("{font}") format("woff2"); font-weight: 400 900; }}
 html, body {{ margin: 0; width: {W}px; height: {H}px; overflow: hidden; background: #f6faf9; }}

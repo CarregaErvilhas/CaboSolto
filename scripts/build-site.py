@@ -49,7 +49,6 @@ BRAND_FILES = (
 )
 VOLTA_FILES = ("volta.js", "volta-ui.js", "volta.css")
 STATIC_FILES = (
-    "mascot.svg",
     "nominatim.js",
     "boot.js",
     "app.js",
@@ -589,6 +588,7 @@ def build(out: Path, check: bool) -> int:
         dst = out / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(BRAND / rel, dst)
+    shutil.copy2(BRAND / "grupo" / "cabosolto.svg", out / "mascot.svg")
 
     # Shared game engine/UI/CSS from repo root
     for rel in VOLTA_FILES:
