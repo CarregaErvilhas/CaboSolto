@@ -1,0 +1,44 @@
+# Builds and tests the Android app. The APK it keeps is for trying a change: each one is
+# signed with a throwaway key, so uninstall the previous one first. The releases come from
+# android-release.yml.
+name: Android
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "android/**"
+      - "volta.js"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths: *paths
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Check the Gradle wrapper is Gradle's own
+        run: scripts/check-wrapper.sh
+      # Reads the live files. When they are down the comparison is skipped, not failed.
+      - name: What volta.js makes of the current data
+        run: node scripts/parity.mjs ../volta.js || echo "::warning::No data to compare with volta.js, ParityTest is skipped"
+      - run: ./gradlew --no-daemon :core:test :app:lintPrototipo :app:assemblePrototipo
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cabosolto-prototipo
+          path: android/app/build/outputs/apk/prototipo/app-prototipo.apk
+          if-no-files-found: error
+          retention-days: 14

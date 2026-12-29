@@ -3,6 +3,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The one number to change for a release. The tag is android-v<this>.
+val appVersion = "0.2.0"
+
 android {
     namespace = "com.ocarroeletrico.app"
     compileSdk {
@@ -12,8 +15,9 @@ android {
         applicationId = "com.ocarroeletrico.app"
         minSdk = 29
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2"
+        // 1.2.3 is 10203: Android only installs an update with a higher number.
+        versionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
+        versionName = appVersion
     }
     buildTypes {
         release {

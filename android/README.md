@@ -35,4 +35,20 @@ node scripts/parity.mjs ../volta.js
 ./gradlew :core:test :app:lint
 ```
 
-`prototipo` is signed with the debug key of the machine that builds it. An APK from another machine doesn't install over it: uninstall first.
+`prototipo` is for trying changes. It installs next to the real app, and it is signed with the debug key of the machine that builds it: an APK from another machine doesn't install over it, so uninstall first. Every pull request that touches the app keeps one, `cabosolto-prototipo`, in the artifacts of the **Android** workflow.
+
+## Release
+
+1. Change `appVersion` in `app/build.gradle.kts` (`X.Y.Z`, with Y and Z up to 99), by PR.
+2. Tag that commit on `main`: `git tag -a android-vX.Y.Z -m "Cabo Solto for Android X.Y.Z"`, then `git push origin android-vX.Y.Z`.
+
+`android-release.yml` builds, signs and publishes it. The latest one is always at <https://github.com/CarregaErvilhas/CaboSolto/releases/latest/download/cabosolto.apk>. To check where an APK came from: `gh attestation verify cabosolto.apk -R CarregaErvilhas/CaboSolto`.
+
+## The signing key
+
+Phones only accept an update signed with the same key as the app they have. Lose the key and everyone has to uninstall and start again; leak it and somebody else can sign an "update".
+
+- `scripts/new-key.sh` makes it, once, on the maintainer's computer. It never goes through the repository.
+- GitHub keeps a copy in the `android-release` environment, which only `android-v*` tags can use. Only the job that signs reads it, and no Gradle or library code runs in that job. GitHub never gives a secret back: this copy is not a backup.
+- The backup is the maintainer's: `cabosolto.p12`, `password.txt` and `certificate-sha256.txt`, in a password manager and in one other place.
+- The release fails if the APK is not signed with the key whose fingerprint is in `ANDROID_CERT_SHA256`.

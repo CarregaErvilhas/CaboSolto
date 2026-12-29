@@ -19,3 +19,17 @@ updates:
       day: "monday"
       time: "09:00"
     open-pull-requests-limit: 1
+
+  # The Android app's libraries and build tools, in one PR.
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    cooldown:
+      default-days: 14
+    groups:
+      android:
+        patterns: ["*"]
+    open-pull-requests-limit: 1
