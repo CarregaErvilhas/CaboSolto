@@ -7,12 +7,12 @@ plugins {
 val appVersion = "0.2.0"
 
 android {
-    namespace = "com.ocarroeletrico.app"
+    namespace = "com.ocarroeletrico.cabosolto"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
     defaultConfig {
-        applicationId = "com.ocarroeletrico.app"
+        applicationId = "com.ocarroeletrico.cabosolto"
         minSdk = 29
         targetSdk = 37
         // 1.2.3 is 10203: Android only installs an update with a higher number.

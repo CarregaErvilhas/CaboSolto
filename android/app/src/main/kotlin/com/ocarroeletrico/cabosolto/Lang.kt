@@ -1,4 +1,4 @@
-package com.ocarroeletrico.app
+package com.ocarroeletrico.cabosolto
 
 import android.app.LocaleManager
 import android.content.Context

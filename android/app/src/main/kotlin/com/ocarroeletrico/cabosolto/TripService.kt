@@ -1,4 +1,4 @@
-package com.ocarroeletrico.app
+package com.ocarroeletrico.cabosolto
 
 import android.Manifest
 import android.app.Notification

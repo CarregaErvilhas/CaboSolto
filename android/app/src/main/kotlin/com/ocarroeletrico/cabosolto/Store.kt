@@ -1,4 +1,4 @@
-package com.ocarroeletrico.app
+package com.ocarroeletrico.cabosolto
 
 import android.content.Context
 import androidx.core.content.edit
