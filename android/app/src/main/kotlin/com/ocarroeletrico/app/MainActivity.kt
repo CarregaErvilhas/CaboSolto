@@ -12,6 +12,7 @@ import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -36,6 +37,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -44,6 +47,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -62,12 +66,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -79,6 +85,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Lang.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -208,10 +216,11 @@ private fun Home() {
                 }
             }
         }
+        item { LanguageCard() }
         item {
             Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 TextButton({ context.go(Alerts.open("https://cabosolto.ocarroeletrico.com/" + if (Alerts.english(context)) "en/" else "")) }) { Text(stringResource(R.string.open_site)) }
-                Text(stringResource(R.string.footer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.footer), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -273,7 +282,7 @@ private fun TripCard(trip: Trip?, places: Places, onStart: () -> Unit, onStop: (
                     color = MaterialTheme.colorScheme.error)
                 TextButton(onRetry) { Text(stringResource(R.string.retry)) }
             }
-            places.list.isNotEmpty() -> Text(stringResource(R.string.data_count, places.list.size), style = MaterialTheme.typography.bodyMedium, color = muted)
+            places.list.isNotEmpty() -> Text(pluralStringResource(R.plurals.data_count, places.list.size, places.list.size), style = MaterialTheme.typography.bodyMedium, color = muted)
         }
     }
 
@@ -309,6 +318,37 @@ private fun GivenCard(g: Given) = Box {
     }
 }
 
+@Composable
+private fun LanguageCard() = Section(R.string.language) {
+    val activity = LocalActivity.current ?: return@Section
+    val now = Lang.get(activity)
+    Column(Modifier.selectableGroup()) {
+        Lang.entries.forEach { lang ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(lang == now, role = Role.RadioButton) {
+                    if (lang != now) {
+                        Lang.set(activity, lang)
+                        // From Android 13 the system does both.
+                        if (Build.VERSION.SDK_INT < 33) {
+                            Alerts.createChannels(activity.applicationContext)
+                            activity.recreate()
+                        }
+                    }
+                },
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                RadioButton(lang == now, null)
+                // Each language in its own words, for who can't read the other.
+                Text(when (lang) {
+                    Lang.System -> stringResource(R.string.language_system)
+                    Lang.Portuguese -> "Português"
+                    Lang.English -> "English"
+                })
+            }
+        }
+    }
+}
+
 private val REPEATS = listOf(1, 4, 12, 24, 72, 168, 720)
 private const val NO_LIMIT = 31
 
@@ -327,9 +367,8 @@ private fun SettingsCard(settings: Settings, change: ((Settings) -> Settings) ->
         set { copy(maxPerHour = it.takeIf { n -> n < NO_LIMIT }) }
     }
     val repeat = when {
-        s.repeatHours < 24 -> stringResource(R.string.repeat_hours, s.repeatHours)
-        s.repeatHours == 24 -> stringResource(R.string.repeat_day)
-        else -> stringResource(R.string.repeat_days, s.repeatHours / 24)
+        s.repeatHours < 24 -> pluralStringResource(R.plurals.repeat_hours, s.repeatHours, s.repeatHours)
+        else -> pluralStringResource(R.plurals.repeat_days, s.repeatHours / 24, s.repeatHours / 24)
     }
     Bar(R.string.repeat, repeat, REPEATS.indexOf(s.repeatHours).coerceAtLeast(0), REPEATS.indices) { set { copy(repeatHours = REPEATS[it]) } }
     HorizontalDivider()

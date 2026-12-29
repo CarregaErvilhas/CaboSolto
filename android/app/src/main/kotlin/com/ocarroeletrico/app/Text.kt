@@ -4,11 +4,12 @@ import android.content.Context
 import com.ocarroeletrico.core.Alert
 import com.ocarroeletrico.core.Place
 import java.text.NumberFormat
+import java.util.Locale
 import kotlin.math.roundToInt
 
 fun distance(context: Context, metres: Double): String {
     if (metres < 975) return "${((metres / 50).roundToInt() * 50).coerceAtLeast(50)} m"
-    val f = NumberFormat.getInstance(context.resources.configuration.locales[0])
+    val f = NumberFormat.getInstance(Locale.forLanguageTag(context.getString(R.string.lang)))
     f.maximumFractionDigits = 1
     return "${f.format(metres / 1000)} km"
 }
@@ -25,7 +26,7 @@ fun Place.title(context: Context): String = name ?: city?.let {
 fun Place.wants(context: Context, others: Int): String = buildList {
     add(context.getString(if (photo && asks.isNotEmpty()) R.string.wants_both else if (photo) R.string.wants_photo else R.string.wants_answer))
     if (maybe) add(context.getString(R.string.maybe))
-    if (others > 0) add(context.getString(R.string.others, others))
+    if (others > 0) add(context.resources.getQuantityString(R.plurals.others, others, others))
 }.joinToString(". ") + "."
 
 fun Place.questions(context: Context): List<String> = asks.flatMap { a ->

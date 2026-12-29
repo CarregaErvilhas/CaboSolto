@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 
 // The colours of the Cabo Solto site (site/site.css) and the group's font (Brand).
 private val Light = lightColorScheme(
@@ -42,7 +43,7 @@ private val Nunito = FontFamily(listOf(400, 600, 800).map {
 })
 
 private val Type = Typography().run {
-    fun TextStyle.n(w: Int) = copy(fontFamily = Nunito, fontWeight = FontWeight(w))
+    fun TextStyle.n(w: Int) = copy(fontFamily = Nunito, fontWeight = FontWeight(w), letterSpacing = 0.sp)
     copy(
         headlineMedium = headlineMedium.n(800), headlineSmall = headlineSmall.n(800),
         titleLarge = titleLarge.n(800), titleMedium = titleMedium.n(800),

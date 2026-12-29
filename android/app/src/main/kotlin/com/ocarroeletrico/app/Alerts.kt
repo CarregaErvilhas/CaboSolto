@@ -30,7 +30,8 @@ object Alerts {
     private const val EXTRA_TAG = "tag"
     private const val ALERT_ID = 2
 
-    fun createChannels(context: Context) {
+    fun createChannels(base: Context) {
+        val context = Lang.wrap(base)
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannels(listOf(
             // Silent from the start. After this only the person can change it, in Android's settings.
@@ -45,7 +46,7 @@ object Alerts {
         ))
     }
 
-    fun english(context: Context) = context.resources.configuration.locales[0].language != "pt"
+    fun english(context: Context) = Lang.wrap(context).getString(R.string.lang) != "pt"
 
     fun allowed(context: Context): Boolean {
         val manager = NotificationManagerCompat.from(context)
@@ -62,7 +63,8 @@ object Alerts {
     fun navigate(lat: Double, lon: Double, name: String) =
         Intent(Intent.ACTION_VIEW, "geo:$lat,$lon?q=$lat,$lon(${Uri.encode(name)})".toUri())
 
-    fun show(context: Context, alert: Alert) {
+    fun show(base: Context, alert: Alert) {
+        val context = Lang.wrap(base)
         val p = alert.place
         val title = p.title(context)
         val text = "${alert.where(context)}. ${p.wants(context, alert.others)}"

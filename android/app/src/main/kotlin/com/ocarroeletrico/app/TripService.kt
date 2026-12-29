@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -56,8 +58,10 @@ class TripService : Service(), LocationListener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var engine: AlertEngine? = null
     private var simulation: Job? = null
+    private var labels: Job? = null
     private var listening = false
     private var stillSince: Fix? = null
+    private val words get() = Lang.wrap(this)
     private val always get() = app.store.settings.value.always
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -73,13 +77,15 @@ class TripService : Service(), LocationListener {
         // A real trip is not to be replaced by a made-up one.
         if (_trip.value != null && (simulated || !_trip.value!!.simulated)) return if (always) START_STICKY else START_NOT_STICKY
         try {
-            ServiceCompat.startForeground(this, TRIP_ID, ongoing(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            ServiceCompat.startForeground(this, TRIP_ID, ongoing(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } catch (_: RuntimeException) {
             // No permission, or not started from the open app.
             stopSelf()
             return START_NOT_STICKY
         }
         simulation?.cancel()
+        labels?.cancel()
+        labels = scope.launch { Lang.changes.drop(1).collect { relabel() } }
         _trip.value = Trip(simulated)
         if (simulated) simulation = scope.launch { simulate() } else begin()
         return if (always && !simulated) START_STICKY else START_NOT_STICKY
@@ -136,7 +142,7 @@ class TripService : Service(), LocationListener {
         } else if (still > IDLE_MS) {
             NotificationManagerCompat.from(this).takeIf { Alerts.allowed(this) }?.let { m ->
                 try {
-                    m.notify(IDLE_ID, base().setContentTitle(getString(R.string.trip_idle_stop)).setAutoCancel(true).build())
+                    m.notify(IDLE_ID, base().setContentTitle(words.getString(R.string.trip_idle_stop)).setAutoCancel(true).build())
                 } catch (_: SecurityException) {
                     // Notifications were turned off in the meantime.
                 }
@@ -175,6 +181,21 @@ class TripService : Service(), LocationListener {
         return fix.timeMs - from.timeMs
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        relabel()
+    }
+
+    /** Says the lasting notification again, in the language chosen now. */
+    private fun relabel() {
+        if (_trip.value == null) return
+        try {
+            NotificationManagerCompat.from(this).notify(TRIP_ID, ongoing())
+        } catch (_: SecurityException) {
+            // Notifications are off: there is nothing to say again.
+        }
+    }
+
     private suspend fun simulate() {
         app.scope.launch { app.feed.refresh() }
         val s = app.store.settings.value.alerts
@@ -195,14 +216,13 @@ class TripService : Service(), LocationListener {
         .setColor(getColor(R.color.accent))
         .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
 
-    private fun ongoing(text: String?): Notification = base()
-        .setContentTitle(getString(R.string.trip_on))
-        .setContentText(text)
+    private fun ongoing(): Notification = base()
+        .setContentTitle(words.getString(R.string.trip_on))
         .setOngoing(true)
         // A group of its own, so Android doesn't fold it together with the alerts.
         .setGroup("trip")
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        .addAction(0, getString(R.string.trip_stop), PendingIntent.getService(
+        .addAction(0, words.getString(R.string.trip_stop), PendingIntent.getService(
             this, 0, Intent(this, TripService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE))
         .build()
 

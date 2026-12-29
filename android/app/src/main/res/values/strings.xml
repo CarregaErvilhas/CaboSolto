@@ -1,79 +1,106 @@
-<resources>
-    <string name="app_name">Cabo Solto</string>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- British English, written to be read in English: not a translation of values-pt. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="lang">en</string>
+    <string name="app_name" translatable="false">Cabo Solto</string>
     <string name="hashtag" translatable="false">#caçaaospostos</string>
-    <string name="intro">Eu aviso. Tu paras quando der jeito.</string>
-    <string name="trip_off">Modo viagem desligado</string>
-    <string name="trip_on">Modo viagem ligado</string>
-    <string name="trip_off_text">Liga-o antes de arrancar. Fica ligado até o desligares.</string>
-    <string name="trip_waiting">À espera do GPS…</string>
+    <string name="intro">Get a heads-up when a charger ahead needs a photo.</string>
+
+    <string name="trip_off">Trip mode is off</string>
+    <string name="trip_on">Trip mode is on</string>
+    <string name="trip_off_text">Turn it on before you set off. It stays on until you turn it off.</string>
+    <string name="trip_waiting">Finding your location…</string>
+    <string name="trip_resting">Parked. Alerts start again when you do.</string>
     <string name="trip_speed">%1$d km/h</string>
-    <string name="trip_next">Mais perto: %1$s, a %2$s</string>
-    <string name="trip_none">Nenhum posto a precisar de ti num raio de 10 km.</string>
-    <string name="trip_start">Ligar modo viagem</string>
-    <string name="trip_stop">Desligar</string>
-    <string name="trip_simulated">Viagem simulada</string>
-    <string name="trip_idle_stop">Modo viagem desligado: estás parado há 45 minutos.</string>
-    <string name="gps_off">A localização do telemóvel está desligada.</string>
-    <string name="need_location">Sem a localização exata, não sei que posto tens à frente. A posição nunca sai do telemóvel.</string>
-    <string name="need_notifications">As notificações estão desligadas, por isso não consigo avisar-te.</string>
-    <string name="open_settings">Abrir definições</string>
-    <string name="data_count">%1$d postos a precisar de foto ou resposta</string>
-    <string name="data_loading">A descarregar os postos…</string>
-    <string name="data_error">Não consegui descarregar os postos. Verifica a ligação e tenta outra vez.</string>
-    <string name="data_stale">Sem ligação: a usar os postos de %1$s.</string>
-    <string name="retry">Tentar outra vez</string>
-    <string name="recent">Últimos avisos</string>
-    <string name="recent_empty">Ainda não há avisos. Os que receberes ficam aqui, para veres quando parares.</string>
-    <string name="clear">Limpar</string>
-    <string name="send_photo">Enviar foto</string>
-    <string name="navigate">Navegar</string>
-    <string name="settings">Quando avisar</string>
-    <string name="lead">Antecedência em andamento</string>
-    <string name="lead_help">A 50 km/h são %1$s, a 120 km/h são %2$s.</string>
-    <string name="per_hour">Máximo por hora</string>
-    <string name="no_limit">Sem limite</string>
-    <string name="repeat">Repetir o mesmo posto</string>
-    <string name="repeat_hours">ao fim de %1$d h</string>
-    <string name="repeat_day">ao fim de 1 dia</string>
-    <string name="repeat_days">ao fim de %1$d dias</string>
-    <string name="what">O que me interessa</string>
-    <string name="filter_photos">Postos sem foto</string>
-    <string name="filter_questions">Perguntas por responder</string>
-    <string name="filter_maybes">Possíveis postos, por confirmar</string>
-    <string name="how">Como avisar</string>
-    <string name="sound">Som e vibração</string>
-    <string name="sound_help">Vem em silêncio. O som e a vibração escolhem-se nas definições do Android.</string>
-    <string name="car">Mostrar no Android Auto</string>
-    <string name="car_help">O aviso aparece no carro como uma mensagem. Como a app não vem da Play Store, abre primeiro as definições do Android Auto, toca 10 vezes na versão e liga as fontes desconhecidas nas opções de programador.</string>
-    <string name="try_it">Experimentar</string>
-    <string name="try_help">A viagem simulada passa por um posto verdadeiro a 50 km/h e avisa-te como na estrada.</string>
-    <string name="try_now">Aviso agora</string>
-    <string name="try_drive">Simular viagem</string>
-    <string name="footer">A tua posição nunca sai do telemóvel. Os postos vêm do olh\'o\'posto e do Postos PT.</string>
-    <string name="open_site">Abrir o Cabo Solto</string>
-    <string name="version">Versão %1$s</string>
-    <string name="channel_alerts">Avisos de postos</string>
-    <string name="channel_trip">Modo viagem</string>
-    <string name="alert_ahead">À frente, a %1$s (cerca de %2$s)</string>
-    <string name="alert_near">Mesmo aqui, a %1$s</string>
+    <string name="trip_next">Nearest: %1$s, %2$s away</string>
+    <string name="trip_none">Nothing to photograph or check within 10 km.</string>
+    <string name="trip_start">Turn on trip mode</string>
+    <string name="trip_stop">Turn off</string>
+    <string name="trip_simulated">Test drive</string>
+    <string name="trip_idle_stop">Trip mode turned off: you hadn\'t moved for 45 minutes.</string>
+
+    <string name="always">Always on</string>
+    <string name="always_help">Get alerts without turning on trip mode, even after your phone restarts. Uses more battery. When Android asks about location, choose “Allow all the time”.</string>
+    <string name="need_always">To stay on, Cabo Solto needs location set to “Allow all the time” in its app permissions.</string>
+
+    <string name="gps_off">Location is off on this phone.</string>
+    <string name="need_location">Cabo Solto needs your precise location to know which chargers are ahead. It never leaves your phone.</string>
+    <string name="need_notifications">Notifications are off, so you won\'t get any alerts.</string>
+    <string name="open_settings">Open settings</string>
+
+    <plurals name="data_count">
+        <item quantity="one">%1$d charger needs a photo or an answer</item>
+        <item quantity="other">%1$d chargers need a photo or an answer</item>
+    </plurals>
+    <string name="data_loading">Loading chargers…</string>
+    <string name="data_error">Couldn\'t load the chargers. Check your connection and try again.</string>
+    <string name="data_stale">Couldn\'t update the chargers. Using the list from %1$s.</string>
+    <string name="retry">Try again</string>
+
+    <string name="recent">Recent alerts</string>
+    <string name="recent_empty">No alerts yet. They\'ll be listed here, so you can check them once you\'ve parked.</string>
+    <string name="just_now">Just now</string>
+    <string name="clear">Clear</string>
+    <string name="send_photo">Send a photo</string>
+    <string name="navigate">Directions</string>
+
+    <string name="settings">When to alert you</string>
+    <string name="lead">Warning time</string>
+    <string name="lead_help">That\'s %1$s at 50 km/h, or %2$s at 120 km/h.</string>
+    <string name="per_hour">Maximum alerts per hour</string>
+    <string name="no_limit">No limit</string>
+    <string name="repeat">Alert again for the same charger</string>
+    <plurals name="repeat_hours">
+        <item quantity="one">after %1$d hour</item>
+        <item quantity="other">after %1$d hours</item>
+    </plurals>
+    <plurals name="repeat_days">
+        <item quantity="one">after %1$d day</item>
+        <item quantity="other">after %1$d days</item>
+    </plurals>
+    <string name="what">What to look for</string>
+    <string name="filter_photos">Chargers with no photo</string>
+    <string name="filter_questions">Chargers with an open question</string>
+    <string name="filter_maybes">Unconfirmed chargers</string>
+
+    <string name="how">How to alert you</string>
+    <string name="sound">Sound and vibration</string>
+    <string name="sound_help">Alerts are silent. If you\'d like a sound or vibration, set it in Android\'s settings.</string>
+    <string name="car">Show on Android Auto</string>
+    <string name="car_help">Alerts appear on your car\'s screen as messages. This app isn\'t from the Play Store, so you need to allow it first. In Android Auto\'s settings, tap the version details 10 times to unlock the developer settings, then turn on “Unknown sources” there.</string>
+
+    <string name="try_it">Try it out</string>
+    <string name="try_help">The test drive takes you past a real charger at 50 km/h, so you can see an alert without leaving the sofa.</string>
+    <string name="try_now">Send a test alert</string>
+    <string name="try_drive">Start a test drive</string>
+
+    <string name="language">Language (Idioma)</string>
+    <string name="language_system">System default</string>
+
+    <string name="footer">Your location never leaves your phone. Charger data from olh\'o\'posto and Postos PT.</string>
+    <string name="open_site">Go to the Cabo Solto website</string>
+    <string name="version">Version %1$s</string>
+
+    <string name="channel_alerts">Charger alerts</string>
+    <string name="channel_trip">Trip mode</string>
+    <string name="alert_ahead">%1$s ahead, about %2$s</string>
+    <string name="alert_near">Just %1$s away</string>
     <string name="seconds">%1$d s</string>
     <string name="minutes">%1$d min</string>
-    <string name="wants_photo">Falta foto</string>
-    <string name="wants_answer">Falta uma resposta</string>
-    <string name="wants_both">Faltam foto e resposta</string>
-    <string name="maybe">Pode não haver posto</string>
-    <string name="others">E mais %1$d mesmo ao lado</string>
-    <string name="lead_credit">%1$s (pista de Alexandre Moleiro)</string>
-    <string name="unnamed">Posto</string>
-    <string name="unnamed_city">Posto em %1$s</string>
-    <string name="unnamed_maybe_city">Possível posto em %1$s</string>
-    <string name="you">Tu</string>
-    <string name="reply">Visto</string>
-    <string name="mark_seen">Marcar como visto</string>
-    <string name="no_app">Não encontrei uma app para abrir isto.</string>
-    <string name="trip_resting">Estás parado. Acordo quando arrancares.</string>
-    <string name="always">Avisar sempre</string>
-    <string name="always_help">Fico de vigia sem teres de me ligar, também depois de reiniciares o telemóvel. Gasta mais bateria. O Android vai pedir a localização: escolhe «Permitir sempre».</string>
-    <string name="need_always">Falta a localização «Permitir sempre», nas permissões da app.</string>
-    <string name="just_now">Agora mesmo</string>
+    <string name="wants_photo">Needs a photo</string>
+    <string name="wants_answer">Needs an answer</string>
+    <string name="wants_both">Needs a photo and an answer</string>
+    <string name="maybe">There may be no charger here</string>
+    <plurals name="others">
+        <item quantity="one">%1$d more right next to it</item>
+        <item quantity="other">%1$d more right next to it</item>
+    </plurals>
+    <string name="lead_credit">%1$s (note by Alexandre Moleiro)</string>
+    <string name="unnamed">Charger</string>
+    <string name="unnamed_city">Charger in %1$s</string>
+    <string name="unnamed_maybe_city">Possible charger in %1$s</string>
+    <string name="you">You</string>
+    <string name="reply">Got it</string>
+    <string name="mark_seen">Mark as read</string>
+    <string name="no_app">You don\'t have an app that can open this.</string>
 </resources>

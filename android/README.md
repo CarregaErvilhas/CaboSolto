@@ -19,6 +19,8 @@ A silent alert when an EV charging location ahead of you needs a photo or an ans
 - **Trip mode is a foreground service** started from the open app. It needs location only "while using the app", and stops by itself after 45 minutes in the same place.
 - **"Always" is optional and off by default.** It needs the background location permission, and comes back after a restart. After 5 minutes in the same place it checks the position every 30 seconds instead of every 2, until the phone moves again.
 - **Silent by default.** The alert channel has no sound or vibration. Android lets only the person change that afterwards, so the app opens Android's own settings.
+- **Language: Android's setting and the app's are one.** From Android 13 the app's own choice writes the per-app language of the system, so both always agree; before that the app keeps it. English is the fallback for phones in any other language.
+- **Texts are written in each language, not translated.** Words the system also uses follow Android's own British English and European Portuguese ("Allow all the time", "Permitir sempre"), from the `strings.xml` files of AOSP.
 - **Android Auto shows the alert as a message.** Outside the Play Store, Android Auto accepts message notifications (with "unknown sources" on in its developer options) but no apps built with the Android for Cars App Library. Messages must offer a reply and "mark as read": both just mean "seen".
 
 ## Build and test

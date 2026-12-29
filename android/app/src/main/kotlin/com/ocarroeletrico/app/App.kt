@@ -1,6 +1,7 @@
 package com.ocarroeletrico.app
 
 import android.app.Application
+import android.content.res.Configuration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -12,6 +13,13 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Lang.handOver(this)
+        Alerts.createChannels(this)
+    }
+
+    // The channels' names, in Android's settings, follow the language too.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
         Alerts.createChannels(this)
     }
 }
