@@ -62,15 +62,18 @@ test('ui: the form plans a trip, updates the link and keeps the app and marks', 
   assert.match(d.localStorage.getItem('oce.volta'), /"EDP-PRT-00001":"skipped"/);
 });
 
-test('ui: a question about paying says what counts as a terminal; the others do not', async () => {
-  const says = async (tasks) => {
-    const d = start({ load: async () => ({ sites: { sites: [] }, confirm: { rows: [rows('EDP-PRT-00001', 2, 0, { tasks })] } }) });
+test('ui: what to tell whoever answers comes with the questions, in the page\'s language', async () => {
+  const hints = { card: { pt: 'Diz o que viste', en: 'Say what you saw' } };
+  const says = async (tasks, lang) => {
+    const d = start({ load: async () => ({ sites: { sites: [] }, confirm: { hints, rows: [rows('EDP-PRT-00001', 2, 0, { tasks })] } }) });
     await d.input('41.157, -8.579');
     await d.submit();
+    if (lang) d.volta.setLang(lang);
     return d.q('.volta-stops').textContent;
   };
-  for (const task of ['card', 'terminal', 'qr']) assert.match(await says(['model', task]), /leitor de cart\u00f5es no posto/, task);
-  assert.doesNotMatch(await says(['model']), /leitor de cart/);
+  assert.match(await says(['model', 'card']), /Diz o que viste/);
+  assert.match(await says(['card'], 'en'), /Say what you saw/);
+  assert.doesNotMatch(await says(['model']), /Diz o que viste/);
 });
 
 test('ui: the app selector changes the next-stop links and the whole-trip button', async () => {
