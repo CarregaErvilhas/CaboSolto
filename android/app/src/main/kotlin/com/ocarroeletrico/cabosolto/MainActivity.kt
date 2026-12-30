@@ -104,13 +104,13 @@ class MainActivity : ComponentActivity() {
 
 private fun Context.has(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
-private fun Context.go(intent: Intent) = try {
+internal fun Context.go(intent: Intent) = try {
     startActivity(intent)
 } catch (_: ActivityNotFoundException) {
     Toast.makeText(this, R.string.no_app, Toast.LENGTH_LONG).show()
 }
 
-private enum class Then { Trip, Always, Drive, Now }
+private enum class Then { Trip, Always, Drive, Now, Map }
 
 @Composable
 private fun Home() {
@@ -155,6 +155,7 @@ private fun Home() {
                 }
             }
             Then.Drive -> TripService.simulate(context)
+            Then.Map -> Unit // the map shows as soon as the permission is there
             Then.Now -> places.list.filter { it.photo }.randomOrNull()?.let {
                 Alerts.show(context, Alert(it, 800.0, settings.alerts.leadSeconds, 0))
             }
@@ -181,7 +182,7 @@ private fun Home() {
                 add(Manifest.permission.ACCESS_FINE_LOCATION)
                 add(Manifest.permission.ACCESS_COARSE_LOCATION)
             }
-            if (Build.VERSION.SDK_INT >= 33 && !context.has(Manifest.permission.POST_NOTIFICATIONS)) add(Manifest.permission.POST_NOTIFICATIONS)
+            if (then != Then.Map && Build.VERSION.SDK_INT >= 33 && !context.has(Manifest.permission.POST_NOTIFICATIONS)) add(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (missing.isEmpty()) {
             if (then == Then.Always && !context.has(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) askAlways.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
@@ -214,6 +215,7 @@ private fun Home() {
     ) {
         item { Header() }
         item { TripCard(trip, places, onStart = { ready(Then.Trip) }, onStop = { TripService.stop(context) }, onRetry = { app.scope.launch { app.feed.refresh(maxAgeMs = 0) } }) }
+        item { RadarCard(trip, places, settings, located, now, onAsk = { ready(Then.Map) }) { app.store.change(it) } }
         item {
             Box {
                 Toggle(R.string.always, settings.always) { on -> if (on) ready(Then.Always) else app.store.change { it.copy(always = false) } }
@@ -276,7 +278,7 @@ private fun Box(colour: Color = MaterialTheme.colorScheme.surfaceContainerLowest
 ) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp), content = content) }
 
 @Composable
-private fun Section(title: Int, content: @Composable ColumnScope.() -> Unit) = Box {
+internal fun Section(title: Int, content: @Composable ColumnScope.() -> Unit) = Box {
     Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     content()
 }
@@ -294,12 +296,7 @@ private fun TripCard(trip: Trip?, places: Places, onStart: () -> Unit, onStop: (
             trip.gpsOff -> Text(stringResource(R.string.gps_off), color = MaterialTheme.colorScheme.error)
             trip.resting -> Text(stringResource(R.string.trip_resting))
             trip.kmh == null -> Text(stringResource(R.string.trip_waiting))
-            else -> {
-                Text(stringResource(R.string.trip_speed, trip.kmh), style = MaterialTheme.typography.headlineMedium)
-                if (places.list.isNotEmpty()) Text(
-                    trip.nearest?.let { (p, m) -> stringResource(R.string.trip_next, p.title(context), distance(context, m)) }
-                        ?: stringResource(R.string.trip_none))
-            }
+            else -> Text(stringResource(R.string.trip_speed, trip.kmh), style = MaterialTheme.typography.headlineMedium)
         }
         val size = Modifier.fillMaxWidth().heightIn(min = 56.dp)
         if (trip == null) Button(onStart, size) { Text(stringResource(R.string.trip_start), style = MaterialTheme.typography.titleMedium) }
@@ -409,7 +406,7 @@ private fun SettingsCard(settings: Settings, change: ((Settings) -> Settings) ->
 }
 
 @Composable
-private fun Bar(label: Int, shown: String, value: Int, range: IntRange, onChange: (Int) -> Unit) = Column {
+internal fun Bar(label: Int, shown: String, value: Int, range: IntRange, onChange: (Int) -> Unit) = Column {
     val name = stringResource(label)
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         Text(name, Modifier.weight(1f))

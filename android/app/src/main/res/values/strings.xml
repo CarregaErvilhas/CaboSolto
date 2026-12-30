@@ -12,12 +12,36 @@
     <string name="trip_waiting">Finding your location…</string>
     <string name="trip_resting">Parked. Alerts start again when you do.</string>
     <string name="trip_speed">%1$d km/h</string>
-    <string name="trip_next">Nearest: %1$s, %2$s away</string>
-    <string name="trip_none">Nothing to photograph or check within 10 km.</string>
     <string name="trip_start">Turn on trip mode</string>
     <string name="trip_stop">Turn off</string>
     <string name="trip_simulated">Test drive</string>
     <string name="trip_idle_stop">Trip mode turned off: you hadn\'t moved for 45 minutes.</string>
+
+    <string name="map">Around you</string>
+    <string name="map_ask">See which chargers nearby need a photo or an answer. The map uses your precise location, which never leaves your phone.</string>
+    <string name="map_show">Show the map</string>
+    <plurals name="map_count">
+        <item quantity="one">%1$d charger to check within %2$s</item>
+        <item quantity="other">%1$d chargers to check within %2$s</item>
+    </plurals>
+    <string name="map_none">Nothing to check within %1$s</string>
+    <string name="map_nearest">Nearest</string>
+    <string name="map_where">%1$s %2$s</string>
+    <string name="map_tap">Tap a dot to see that charger.</string>
+    <string name="map_radius">Radius</string>
+    <string name="map_credit">Roads and towns © OpenStreetMap contributors</string>
+    <string name="kilometres">%1$d km</string>
+    <string name="north">N</string>
+    <string-array name="compass">
+        <item>north</item>
+        <item>north-east</item>
+        <item>east</item>
+        <item>south-east</item>
+        <item>south</item>
+        <item>south-west</item>
+        <item>west</item>
+        <item>north-west</item>
+    </string-array>
 
     <string name="always">Always on</string>
     <string name="always_help">Get alerts without turning on trip mode, even after your phone restarts. Uses more battery. When Android asks about location, choose “Allow all the time”.</string>

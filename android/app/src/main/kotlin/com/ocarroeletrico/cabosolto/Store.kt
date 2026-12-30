@@ -10,9 +10,8 @@ import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** What the person chose. */
-/** [always]: trip mode stays on, and comes back after a restart. */
-data class Settings(val alerts: AlertSettings = AlertSettings(), val car: Boolean = true, val always: Boolean = false)
+/** What the person chose. [always]: trip mode stays on, and comes back after a restart. [mapKm]: how far the map shows. */
+data class Settings(val alerts: AlertSettings = AlertSettings(), val car: Boolean = true, val always: Boolean = false, val mapKm: Int = 5)
 
 /** An alert as it was given, kept for when the person stops. */
 data class Given(
@@ -41,6 +40,7 @@ class Store(context: Context) {
             putBoolean("maybes", s.alerts.maybes)
             putBoolean("car", s.car)
             putBoolean("always", s.always)
+            putInt("mapKm", s.mapKm)
         }
     }
 
@@ -75,6 +75,7 @@ class Store(context: Context) {
             ),
             car = prefs.getBoolean("car", true),
             always = prefs.getBoolean("always", false),
+            mapKm = prefs.getInt("mapKm", 5),
         )
     }
 

@@ -4,7 +4,7 @@ plugins {
 }
 
 // The one number to change for a release. The tag is android-v<this>.
-val appVersion = "0.2.1"
+val appVersion = "0.3.0"
 
 android {
     namespace = "com.ocarroeletrico.cabosolto"

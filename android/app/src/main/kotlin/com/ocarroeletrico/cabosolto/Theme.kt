@@ -25,6 +25,8 @@ private val Light = lightColorScheme(
     surfaceVariant = Color(0xFFE3ECEA), onSurfaceVariant = Color(0xFF475569),
     surfaceContainerLowest = Color.White, surfaceContainerHighest = Color(0xFFE3ECEA),
     outline = Color(0xFF64748B), outlineVariant = Color(0xFFCBD5E1), error = Color(0xFFB91C1C),
+    // The map: what needs a photo is this orange on olh'o'posto too.
+    tertiaryContainer = Color(0xFFEFA02F), onTertiaryContainer = Color(0xFF0F172A),
 )
 private val Dark = darkColorScheme(
     primary = Color(0xFF5EEAD4), onPrimary = Color(0xFF07221F),
@@ -35,6 +37,7 @@ private val Dark = darkColorScheme(
     surfaceVariant = Color(0xFF273C44), onSurfaceVariant = Color(0xFFA6BEC1),
     surfaceContainerLowest = Color(0xFF132026), surfaceContainerHighest = Color(0xFF273C44),
     outline = Color(0xFF52707A), outlineVariant = Color(0xFF273C44), error = Color(0xFFFCA5A5),
+    tertiaryContainer = Color(0xFFEFA02F), onTertiaryContainer = Color(0xFF0F172A),
 )
 
 @OptIn(ExperimentalTextApi::class)
