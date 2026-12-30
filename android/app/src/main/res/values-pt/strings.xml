@@ -23,7 +23,7 @@
     <string name="map_streets_help">Descarrega do nosso servidor o mapa da tua zona, com cerca de 15 km de lado. A posição exata fica no telemóvel.</string>
     <string name="map_streets_failed">Não consegui descarregar as ruas. Volto a tentar daqui a pouco.</string>
     <string name="map_credit">Estradas e localidades © colaboradores do OpenStreetMap</string>
-    <string name="kilometres">%1$d km</string>
+    <string name="kilometres">%1$d\u00A0km</string>
     <string name="north">N</string>
     <string-array name="compass">
         <item>norte</item>
@@ -117,6 +117,11 @@
         <item quantity="many">E mais %1$d mesmo ao lado</item>
         <item quantity="other">E mais %1$d mesmo ao lado</item>
     </plurals>
+    <string name="look">Tema</string>
+    <string name="look_system">Sistema</string>
+    <string name="look_light">Claro</string>
+    <string name="look_dark">Escuro</string>
+
     <string name="language">Idioma (Language)</string>
     <string name="language_system">Predefinição do sistema</string>
     <string name="font_licence">Licença da fonte (Nunito)</string>

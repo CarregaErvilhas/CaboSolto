@@ -15,6 +15,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Lang.handOver(this)
+        Look.handOver(this)
         Alerts.createChannels(this)
     }
 

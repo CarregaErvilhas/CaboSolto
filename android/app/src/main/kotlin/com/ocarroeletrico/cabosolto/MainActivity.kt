@@ -48,8 +48,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -93,7 +96,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
-    override fun attachBaseContext(base: Context) = super.attachBaseContext(Lang.wrap(base))
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Look.wrap(Lang.wrap(base)))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -222,7 +225,7 @@ private fun Home() {
                 Text(stringResource(R.string.always_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (settings.always && !always || refused && !always) {
                     Text(stringResource(R.string.need_always), color = MaterialTheme.colorScheme.error)
-                    OutlinedButton(appSettings) { Text(stringResource(R.string.open_settings)) }
+                    FilledTonalButton(appSettings) { Text(stringResource(R.string.open_settings)) }
                 }
             }
         }
@@ -234,7 +237,7 @@ private fun Home() {
         item {
             Section(R.string.how) {
                 Text(stringResource(R.string.sound_help), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton({ context.go(Alerts.soundSettings(context)) }) { Text(stringResource(R.string.sound)) }
+                FilledTonalButton({ context.go(Alerts.soundSettings(context)) }) { Text(stringResource(R.string.sound)) }
                 HorizontalDivider()
                 Toggle(R.string.car, settings.car) { on -> app.store.change { it.copy(car = on) } }
                 if (settings.car) Text(stringResource(R.string.car_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -244,11 +247,12 @@ private fun Home() {
             Section(R.string.try_it) {
                 Text(stringResource(R.string.try_help), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ ready(Then.Drive) }, enabled = trip == null && places.list.isNotEmpty()) { Text(stringResource(R.string.try_drive)) }
-                    OutlinedButton({ ready(Then.Now) }, enabled = places.list.isNotEmpty()) { Text(stringResource(R.string.try_now)) }
+                    FilledTonalButton({ ready(Then.Drive) }, enabled = trip == null && places.list.isNotEmpty()) { Text(stringResource(R.string.try_drive)) }
+                    FilledTonalButton({ ready(Then.Now) }, enabled = places.list.isNotEmpty()) { Text(stringResource(R.string.try_now)) }
                 }
             }
         }
+        item { LookCard() }
         item { LanguageCard() }
         item {
             Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -272,7 +276,7 @@ private fun Header() = Row(Modifier.widthIn(max = 600.dp).fillMaxWidth(), Arrang
 }
 
 @Composable
-private fun Box(colour: Color = MaterialTheme.colorScheme.surfaceContainerLowest, content: @Composable ColumnScope.() -> Unit) = Card(
+private fun Box(colour: Color = MaterialTheme.colorScheme.surfaceBright, content: @Composable ColumnScope.() -> Unit) = Card(
     Modifier.widthIn(max = 600.dp).fillMaxWidth(), RoundedCornerShape(20.dp),
     CardDefaults.cardColors(containerColor = colour, contentColor = MaterialTheme.colorScheme.onSurface),
 ) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp), content = content) }
@@ -285,7 +289,7 @@ internal fun Section(title: Int, content: @Composable ColumnScope.() -> Unit) = 
 
 @Composable
 private fun TripCard(trip: Trip?, places: Places, onStart: () -> Unit, onStop: () -> Unit, onRetry: () -> Unit) =
-    Box(if (trip != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest) {
+    Box(if (trip != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceBright) {
         val context = LocalContext.current
         Text(
             stringResource(if (trip == null) R.string.trip_off else if (trip.simulated) R.string.trip_simulated else R.string.trip_on),
@@ -300,7 +304,7 @@ private fun TripCard(trip: Trip?, places: Places, onStart: () -> Unit, onStop: (
         }
         val size = Modifier.fillMaxWidth().heightIn(min = 56.dp)
         if (trip == null) Button(onStart, size) { Text(stringResource(R.string.trip_start), style = MaterialTheme.typography.titleMedium) }
-        else OutlinedButton(onStop, size) { Text(stringResource(R.string.trip_stop), style = MaterialTheme.typography.titleMedium) }
+        else FilledTonalButton(onStop, size) { Text(stringResource(R.string.trip_stop), style = MaterialTheme.typography.titleMedium) }
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         when {
             places.loading && places.list.isEmpty() -> Text(stringResource(R.string.data_loading), color = muted)
@@ -318,7 +322,7 @@ private fun TripCard(trip: Trip?, places: Places, onStart: () -> Unit, onStop: (
 @Composable
 private fun Problem(text: Int, onSettings: () -> Unit) = Box {
     Text(stringResource(text), color = MaterialTheme.colorScheme.error)
-    OutlinedButton(onSettings) { Text(stringResource(R.string.open_settings)) }
+    FilledTonalButton(onSettings) { Text(stringResource(R.string.open_settings)) }
 }
 
 @Composable
@@ -341,7 +345,31 @@ private fun GivenCard(g: Given, now: Long) = Box {
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (g.photo) Button({ context.go(Alerts.open(links.photo)) }) { Text(stringResource(R.string.send_photo)) }
-        OutlinedButton({ context.go(Alerts.navigate(g.lat, g.lon, g.name)) }) { Text(stringResource(R.string.navigate)) }
+        FilledTonalButton({ context.go(Alerts.navigate(g.lat, g.lon, g.name)) }) { Text(stringResource(R.string.navigate)) }
+    }
+}
+
+@Composable
+private fun LookCard() = Section(R.string.look) {
+    val activity = LocalActivity.current ?: return@Section
+    var now by remember { mutableStateOf(Look.get(activity)) }
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        Look.entries.forEachIndexed { i, look ->
+            SegmentedButton(look == now, {
+                if (look != now) {
+                    now = look
+                    Look.set(activity, look)
+                    // From Android 12 the system does it, when it has to.
+                    if (Build.VERSION.SDK_INT < 31) activity.recreate()
+                }
+            }, SegmentedButtonDefaults.itemShape(i, Look.entries.size)) {
+                Text(stringResource(when (look) {
+                    Look.System -> R.string.look_system
+                    Look.Light -> R.string.look_light
+                    Look.Dark -> R.string.look_dark
+                }))
+            }
+        }
     }
 }
 

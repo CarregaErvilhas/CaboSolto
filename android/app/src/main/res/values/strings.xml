@@ -33,7 +33,7 @@
     <string name="map_streets_help">Downloads a map of your area, about 15 km across, from our own server. Your exact position stays on your phone.</string>
     <string name="map_streets_failed">I couldn\'t get the streets. I\'ll try again shortly.</string>
     <string name="map_credit">Roads and towns © OpenStreetMap contributors</string>
-    <string name="kilometres">%1$d km</string>
+    <string name="kilometres">%1$d\u00A0km</string>
     <string name="north">N</string>
     <string-array name="compass">
         <item>north</item>
@@ -100,6 +100,11 @@
     <string name="try_help">The test drive takes you past a real charger at 50 km/h, so you can see an alert without leaving the sofa.</string>
     <string name="try_now">Send a test alert</string>
     <string name="try_drive">Start a test drive</string>
+
+    <string name="look">Theme</string>
+    <string name="look_system">System</string>
+    <string name="look_light">Light</string>
+    <string name="look_dark">Dark</string>
 
     <string name="language">Language (Idioma)</string>
     <string name="language_system">System default</string>

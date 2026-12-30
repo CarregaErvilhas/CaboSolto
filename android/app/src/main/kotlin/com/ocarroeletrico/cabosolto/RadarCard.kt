@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,15 +28,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -42,6 +47,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -52,8 +58,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +78,7 @@ import com.ocarroeletrico.core.linksFor
 import com.ocarroeletrico.core.metresBetween
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import kotlin.math.atan2
@@ -97,7 +107,7 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     if (!located) {
         Text(stringResource(R.string.map_ask), color = muted)
-        OutlinedButton(onAsk) { Text(stringResource(R.string.map_show)) }
+        FilledTonalButton(onAsk) { Text(stringResource(R.string.map_show)) }
         return@Section
     }
     // Trip mode already watches the position, or makes one up for the test drive.
@@ -136,7 +146,8 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
             var chosen by rememberSaveable { mutableStateOf<String?>(null) }
             val shown = s.places.firstOrNull { it.first.id == chosen } ?: s.nearest
             val radius = stringResource(R.string.kilometres, (s.metres / 1000).toInt())
-            val count = if (s.places.isEmpty()) stringResource(R.string.map_none, radius)
+            val count = if (places.list.isEmpty()) stringResource(if (places.failed) R.string.data_error else R.string.data_loading)
+            else if (s.places.isEmpty()) stringResource(R.string.map_none, radius)
             else pluralStringResource(R.plurals.map_count, s.places.size, s.places.size, radius)
             Radar(s, shown?.first?.id, count) { chosen = it }
             Text(count, style = MaterialTheme.typography.titleMedium)
@@ -180,9 +191,18 @@ private fun Shown(s: Scene, shown: Pair<Place, Double>, isNearest: Boolean) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Photos are for when the car has stopped.
         if (place.photo && (s.fix.speed ?: 0.0) < AlertEngine.MOVING_MPS) Button({ context.go(Alerts.open(links.photo)) }) { Text(stringResource(R.string.send_photo)) }
-        OutlinedButton({ context.go(Alerts.navigate(place.lat, place.lon, place.title(context))) }) { Text(stringResource(R.string.navigate)) }
+        FilledTonalButton({ context.go(Alerts.navigate(place.lat, place.lon, place.title(context))) }) { Text(stringResource(R.string.navigate)) }
     }
 }
+
+/** Everything the picture of the map depends on. */
+private data class Sheet(
+    val scene: Scene, val side: Int, val ground: MapColours, val colours: ColorScheme, val type: Typography,
+    val density: Density, val fonts: FontFamily.Resolver, val north: String, val rings: List<String>,
+)
+
+/** The map as an image, with the chargers that go on top of it. */
+private class Picture(val scene: Scene, val marks: List<Mark>, val image: ImageBitmap)
 
 /** North is up. The person is in the middle, and the outer ring is the radius. */
 @Composable
@@ -191,73 +211,35 @@ private fun Radar(scene: Scene, shown: String?, description: String, onChoose: (
     val measurer = rememberTextMeasurer()
     val colours = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    val north = stringResource(R.string.north)
-    val blue = water
+    val ground = mapColours
     val current by rememberUpdatedState(shown)
     val choose by rememberUpdatedState(onChoose)
     var side by remember { mutableIntStateOf(0) }
-    val density = LocalDensity.current
-    val marks = remember(scene, side) { scene.marks(side.toFloat(), with(density) { 25.dp.toPx() }) }
-    val touchable by rememberUpdatedState(marks)
+    val sheet by rememberUpdatedState(Sheet(
+        scene, side, ground, colours, type, LocalDensity.current, LocalFontFamilyResolver.current,
+        stringResource(R.string.north), listOf(0.5, 1.0).map { distance(context, scene.metres * it) },
+    ))
+    // A city's streets take a while to draw, so never on the main thread. One that is under way
+    // gets finished: on a slow phone, starting over at each new position would never end.
+    val picture by produceState<Picture?>(null) {
+        snapshotFlow { sheet }.conflate().collect { if (it.side > 0) value = withContext(Dispatchers.Default) { it.draw() } }
+    }
     Canvas(
-        Modifier.fillMaxWidth().onSizeChanged { side = it.width }.aspectRatio(1f).clip(CircleShape).background(colours.surfaceVariant)
+        Modifier.fillMaxWidth().onSizeChanged { side = it.width }.aspectRatio(1f).clip(CircleShape).background(ground.land)
             .semantics { contentDescription = description }
             .pointerInput(Unit) {
                 detectTapGestures { tap ->
-                    val mark = touchable.minByOrNull { (it.at - tap).getDistance() }?.takeIf { (it.at - tap).getDistance() <= 24.dp.toPx() }
+                    val mark = picture?.marks.orEmpty().minByOrNull { (it.at - tap).getDistance() }?.takeIf { (it.at - tap).getDistance() <= 24.dp.toPx() }
                     // Another tap on the same mark goes on to the next place in it.
                     choose(mark?.places?.let { it[(it.indexOfFirst { p -> p.id == current } + 1) % it.size].id })
                 }
-            }
-            .drawWithCache {
-                val side = size.width
-                fun Path.add(line: DoubleArray) {
-                    for (i in line.indices step 2) scene.at(line[i + 1], line[i], side).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) }
-                }
-                // The small ones first, under the others.
-                val lines = scene.map?.roads.orEmpty() + scene.streets.flatMap { it.roads }
-                val roads = lines.groupBy { it.rank }.toSortedMap(reverseOrder()).mapValues { (_, roads) -> Path().apply { roads.forEach { add(it.line) } } }
-                val sea = Path().apply { for (s in scene.streets) for (rings in s.water) for (ring in rings) { add(ring); close() } }
-                val taken = marks.mapTo(mutableListOf()) { Rect(it.at, it.radius.toPx() + 2.dp.toPx()) }
-                // Each distance goes on its ring, wherever around it no charger is.
-                val signs = (listOf(1.0 to north) + listOf(0.5, 1.0).map { it to distance(context, scene.metres * it) }).mapNotNull { (part, words) ->
-                    val text = measurer.measure(words, if (words == north) type.titleMedium else type.labelMedium)
-                    val half = Offset(text.size.width / 2f, text.size.height / 2f)
-                    val away = side / 2 * part.toFloat() - half.getDistance() - 2.dp.toPx()
-                    val spots = (if (words == north) listOf(0) else listOf(180, 160, 200, 140, 220, 120, 240, 100, 260, 60, 300, 30, 330)).map {
-                        val turn = Math.toRadians(it.toDouble())
-                        Rect(Offset(side / 2 + (sin(turn) * away).toFloat(), side / 2 - (cos(turn) * away).toFloat()) - half, Size(half.x * 2, half.y * 2))
-                    }
-                    val box = spots.firstOrNull { s -> taken.none { it.overlaps(s) } } ?: if (part == 1.0) spots.first() else return@mapNotNull null
-                    taken += box
-                    text to box.topLeft
-                }
-                val towns = towns(scene, side, measurer, type.labelMedium, 30.dp.toPx(), taken)
-                val names = names(scene, side, measurer, type.labelMedium.copy(fontSize = 10.sp, lineHeight = 10.sp), taken)
-                val halo = Stroke(3.dp.toPx(), join = StrokeJoin.Round)
-                onDrawBehind {
-                    drawPath(sea, blue)
-                    roads.forEach { (rank, path) ->
-                        val wide = if (rank == 0) 2.5.dp else if (rank == 4) 1.2.dp else if (scene.streets.isEmpty()) 1.5.dp else 2.dp
-                        drawPath(path, colours.outline.copy(alpha = if (rank == 0) 0.6f else if (scene.streets.isEmpty()) 0.35f else 0.55f), style = Stroke(wide.toPx()))
-                    }
-                    for (i in 1..4) drawCircle(colours.primary.copy(alpha = if (i % 2 == 0) 0.45f else 0.2f), side / 2 * i / 4 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
-                    for (n in names) rotate(n.degrees, n.at) {
-                        val o = n.at - Offset(n.text.size.width / 2f, n.text.size.height / 2f)
-                        drawText(n.text, colours.surfaceVariant, o, drawStyle = halo)
-                        drawText(n.text, colours.onSurfaceVariant, o, drawStyle = Fill)
-                    }
-                    for ((text, o) in towns + signs.drop(1)) {
-                        if (scene.streets.isNotEmpty()) drawText(text, colours.surfaceVariant, o, drawStyle = halo)
-                        drawText(text, colours.onSurfaceVariant, o, drawStyle = Fill)
-                    }
-                    drawText(signs[0].first, colours.primary, signs[0].second)
-                }
             },
     ) {
+        val p = picture ?: return@Canvas
+        drawImage(p.image)
         // The person goes under the chargers: standing at one, that is the one to see.
         drawCircle(colours.surfaceContainerLowest, 10.dp.toPx())
-        val bearing = scene.fix.bearing?.takeIf { (scene.fix.speed ?: 0.0) >= 1 }
+        val bearing = p.scene.fix.bearing?.takeIf { (p.scene.fix.speed ?: 0.0) >= 1 }
         if (bearing == null) drawCircle(colours.onSurface, 6.dp.toPx())
         else rotate(bearing.toFloat()) {
             val (w, h) = 6.dp.toPx() to 8.dp.toPx()
@@ -267,8 +249,8 @@ private fun Radar(scene: Scene, shown: String?, description: String, onChoose: (
             }, colours.onSurface)
         }
         // The nearest one last, on top of the others.
-        for (mark in marks.asReversed()) {
-            val near = mark === marks.first()
+        for (mark in p.marks.asReversed()) {
+            val near = mark === p.marks.first()
             val r = mark.radius.toPx()
             drawCircle(if (near) colours.primary else colours.tertiaryContainer, r, mark.at)
             drawCircle(if (near) colours.surfaceContainerLowest else colours.onTertiaryContainer, r, mark.at, style = Stroke(1.dp.toPx()))
@@ -279,6 +261,57 @@ private fun Radar(scene: Scene, shown: String?, description: String, onChoose: (
             }
         }
     }
+}
+
+/** The land, the roads, the rings and the names. The chargers are left for the screen, where they answer to taps. */
+private fun Sheet.draw(): Picture {
+    val image = ImageBitmap(side, side)
+    val side = side.toFloat()
+    val measurer = TextMeasurer(fonts, density, LayoutDirection.Ltr, 0)
+    val marks = scene.marks(side, with(density) { 25.dp.toPx() })
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(image), Size(side, side)) {
+        fun Path.add(line: DoubleArray) {
+            for (i in line.indices step 2) scene.at(line[i + 1], line[i], side).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) }
+        }
+        drawPath(Path().apply { for (s in scene.streets) for (rings in s.water) for (ring in rings) { add(ring); close() } }, ground.water)
+        // The small ones first, under the others.
+        val roads = scene.map?.roads.orEmpty() + scene.streets.flatMap { it.roads }
+        for ((rank, some) in roads.groupBy { it.rank }.toSortedMap(reverseOrder())) {
+            val wide = if (rank == 0) 2.5.dp else if (rank == 4) 1.2.dp else if (scene.streets.isEmpty()) 1.5.dp else 2.dp
+            drawPath(
+                Path().apply { some.forEach { add(it.line) } },
+                if (rank == 0) ground.motorway else if (rank == 4) ground.street else ground.road, style = Stroke(wide.toPx()),
+            )
+        }
+        for (i in 1..4) drawCircle(colours.primary.copy(alpha = if (i % 2 == 0) 0.45f else 0.2f), side / 2 * i / 4 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
+
+        val taken = marks.mapTo(mutableListOf()) { Rect(it.at, it.radius.toPx() + 2.dp.toPx()) }
+        // Each distance goes on its ring, wherever around it no charger is.
+        val signs = (listOf(1.0 to north) + listOf(0.5, 1.0).zip(rings)).mapNotNull { (part, words) ->
+            val text = measurer.measure(words, if (words == north) type.titleMedium else type.labelMedium)
+            val half = Offset(text.size.width / 2f, text.size.height / 2f)
+            val away = side / 2 * part.toFloat() - half.getDistance() - 2.dp.toPx()
+            val spots = (if (words == north) listOf(0) else listOf(180, 160, 200, 140, 220, 120, 240, 100, 260, 60, 300, 30, 330)).map {
+                val turn = Math.toRadians(it.toDouble())
+                Rect(Offset(side / 2 + (sin(turn) * away).toFloat(), side / 2 - (cos(turn) * away).toFloat()) - half, Size(half.x * 2, half.y * 2))
+            }
+            val box = spots.firstOrNull { s -> taken.none { it.overlaps(s) } } ?: if (part == 1.0) spots.first() else return@mapNotNull null
+            taken += box
+            text to box.topLeft
+        }
+        val towns = towns(scene, side, measurer, type.labelMedium, 30.dp.toPx(), taken)
+        val halo = Stroke(3.dp.toPx(), join = StrokeJoin.Round)
+        fun write(text: TextLayoutResult, at: Offset, colour: Color) {
+            drawText(text, ground.land, at, drawStyle = halo)
+            drawText(text, colour, at, drawStyle = Fill)
+        }
+        for (n in names(scene, side, measurer, type.labelMedium.copy(fontSize = 10.sp, lineHeight = 10.sp), 4.5.sp.toPx(), taken)) rotate(n.degrees, n.at) {
+            write(n.text, n.at - Offset(n.text.size.width / 2f, n.text.size.height / 2f), colours.onSurfaceVariant)
+        }
+        for ((text, at) in towns + signs.drop(1)) write(text, at, colours.onSurfaceVariant)
+        write(signs[0].first, signs[0].second, colours.primary)
+    }
+    return Picture(scene, marks, image)
 }
 
 /** Places that would cover one another are one mark. The first has the nearest place. */
@@ -326,18 +359,23 @@ private val SHORT = mapOf("Avenida" to "Av.", "Rua" to "R.", "Travessa" to "Tv."
 /** A street's name, turned to go along it. */
 private class Name(val text: TextLayoutResult, val at: Offset, val degrees: Float)
 
-/** The names that fit on a straight stretch of their street, the main ones first. */
-private fun names(scene: Scene, side: Float, measurer: TextMeasurer, style: TextStyle, taken: MutableList<Rect>): List<Name> = buildList {
+/** The names that fit on a straight stretch of their street, the main ones first. [letter]: about how wide one is. */
+private fun names(scene: Scene, side: Float, measurer: TextMeasurer, style: TextStyle, letter: Float, taken: MutableList<Rect>): List<Name> = buildList {
     val middle = Offset(side / 2, side / 2)
     val streets = scene.streets.flatMap { it.roads }.filter { it.name != null }.groupBy { it.name!! }
     for ((name, lines) in streets.entries.sortedBy { (_, lines) -> lines.minOf(Road::rank) }) {
         if (size == 12) break
-        val text = measurer.measure(SHORT.entries.fold(name) { n, (long, short) -> if (n.startsWith("$long ")) short + n.drop(long.length) else n }, style, maxLines = 1)
+        val short = SHORT.entries.fold(name) { n, (long, short) -> if (n.startsWith("$long ")) short + n.drop(long.length) else n }
+        // Measuring is what takes long: only for the streets with room for it.
+        val long = joined(lines.map { r -> List(r.line.size / 2) { scene.at(r.line[2 * it + 1], r.line[2 * it], side) } })
+            .filter { line -> line.zipWithNext { a, b -> (b - a).getDistance() }.sum() > short.length * letter && line.any { (it - middle).getDistance() < side / 2 } }
+        if (long.isEmpty()) continue
+        val text = measurer.measure(short, style, maxLines = 1)
         val wide = text.size.width.toFloat()
         // The letters themselves: the line has air above and below.
         val high = text.size.height * 0.65f
         if (wide > side / 2) continue
-        for (points in joined(lines.map { r -> List(r.line.size / 2) { scene.at(r.line[2 * it + 1], r.line[2 * it], side) } })) {
+        for (points in long) {
             val (at, turn) = straight(points, wide) { at, along ->
                 // Boxes along the name: one around it all would be mostly empty.
                 val boxes = List((wide / high).toInt() + 1) { i -> Rect(at + along * ((i + 0.5f) * high - wide / 2), high / 2) }
