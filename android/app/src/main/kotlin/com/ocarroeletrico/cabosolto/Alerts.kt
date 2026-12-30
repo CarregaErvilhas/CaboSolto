@@ -126,12 +126,13 @@ object Alerts {
     private fun activity(context: Context, intent: Intent) = PendingIntent.getActivity(
         context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    /** For who keeps "always" on and hardly opens the app. Not a message, so it stays out of the car's screen. */
-    fun announce(base: Context, version: String) {
+    /** For who keeps "always" on and hardly opens the app. Not a message, so it stays out of the car's screen. False when it can't be shown. */
+    fun announce(base: Context, version: String): Boolean {
         val context = Lang.wrap(base)
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
-        try {
-            NotificationManagerCompat.from(context).notify(UPDATE_ID, NotificationCompat.Builder(context, CHANNEL_UPDATES)
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled() || manager.getNotificationChannel(CHANNEL_UPDATES)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        return try {
+            manager.notify(UPDATE_ID, NotificationCompat.Builder(context, CHANNEL_UPDATES)
                 .setSmallIcon(R.drawable.ic_bolt)
                 .setColor(context.getColor(R.color.accent))
                 .setContentTitle(context.getString(R.string.update_title, version))
@@ -140,8 +141,9 @@ object Alerts {
                 .setAutoCancel(true)
                 .setContentIntent(activity(context, Intent(context, MainActivity::class.java)))
                 .build())
+            true
         } catch (_: SecurityException) {
-            // Notifications were turned off in the meantime.
+            false // Notifications were turned off in the meantime.
         }
     }
 
