@@ -114,7 +114,7 @@ fun missions(sitesJson: String, confirmJson: String?): List<Place> {
     val readable = asked.filterIsInstance<JsonObject>()
         .filter { isPoint(it["lat"].number(), it["lon"].number()) && it["raw"] is JsonArray }
     require(asked.isEmpty() || readable.isNotEmpty()) { "rows" }
-    val rows = readable.filter { it["access"].text() !in CLOSED }
+    val rows = readable.filter { (it["access"] as? JsonPrimitive)?.content !in CLOSED }
     // Someone has been there and found nothing.
     fun isEmpty(r: JsonObject) = (r["lead"] as? JsonObject)?.get("found").text() == "empty"
     val empty = readable.filter(::isEmpty).mapNotNull { it["oop"].text() }.toSet()
