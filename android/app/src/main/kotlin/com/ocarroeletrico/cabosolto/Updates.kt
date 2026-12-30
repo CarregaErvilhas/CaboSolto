@@ -43,6 +43,8 @@ class Updates(private val context: Context) {
     private val on = BuildConfig.BUILD_TYPE == "release"
     private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
     private val checking = Mutex()
+    // The attempt in course. Null in a new process, which may still get the answer to an old one.
+    @Volatile private var session: Int? = null
     private val _state = MutableStateFlow(Update().found(prefs.getString("latest", null)))
     val state: StateFlow<Update> = _state.asStateFlow()
 
@@ -82,11 +84,13 @@ class Updates(private val context: Context) {
         try {
             withContext(Dispatchers.IO) {
                 val installer = context.packageManager.packageInstaller
+                session = NONE_YET
                 // What an earlier attempt left behind.
                 installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
                 val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                     setAppPackageName(context.packageName)
                 })
+                session = id
                 try {
                     installer.openSession(id).use { session ->
                         connect(apkUrl(version)) { c ->
@@ -128,11 +132,15 @@ class Updates(private val context: Context) {
     /** Android's question is on the screen. A yes closes the app; anything else leaves the offer as it was. */
     fun asked() = _state.update { it.copy(busy = false, confirm = null) }
 
-    fun answer(intent: Intent) = when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-        PackageInstaller.STATUS_PENDING_USER_ACTION ->
-            _state.update { it.copy(confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)) }
-        PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> asked()
-        else -> _state.update { it.copy(busy = false, confirm = null, failed = true) }
+    fun answer(intent: Intent) {
+        // Giving up an earlier attempt gets an answer too, which says nothing about this one.
+        if (session != null && intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, NONE_YET) != session) return
+        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION ->
+                _state.update { it.copy(confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)) }
+            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> asked()
+            else -> _state.update { it.copy(busy = false, confirm = null, failed = true) }
+        }
     }
 
     /** GitHub answers with the address of the newest release: no need to open it. */
@@ -154,7 +162,10 @@ class Updates(private val context: Context) {
         }
     }
 
-    private companion object { const val DAY_MS = 24 * Feed.HOUR_MS }
+    private companion object {
+        const val DAY_MS = 24 * Feed.HOUR_MS
+        const val NONE_YET = -1
+    }
 }
 
 /** What Android's installer has to say. */

@@ -94,6 +94,7 @@ class TripService : Service(), LocationListener {
 
     private fun begin() {
         scope.launch { keepFresh() }
+        scope.launch { lookForUpdates() }
         scope.launch {
             app.feed.state.filter { it.timeMs > 0 }.distinctUntilChangedBy { it.list }.collect {
                 engine = AlertEngine(it.list, engine?.alerted() ?: app.store.alerted)
@@ -116,13 +117,17 @@ class TripService : Service(), LocationListener {
                 wait = RETRY_MS
             }
             app.feed.refresh(maxAgeMs = 6 * Feed.HOUR_MS)
+        }
+    }
+
+    // Apart from the files: GitHub being slow is no reason for them to wait.
+    private suspend fun lookForUpdates() {
+        while (true) {
             if (always) {
                 app.updates.check()
-                app.updates.toAnnounce()?.let {
-                    Alerts.announce(this, it)
-                    app.updates.announced(it)
-                }
+                app.updates.toAnnounce()?.let { if (Alerts.announce(this, it)) app.updates.announced(it) }
             }
+            delay(MAX_RETRY_MS)
         }
     }
 

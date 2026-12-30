@@ -236,7 +236,7 @@ private fun Home() {
     ) {
         item { Header() }
         // Not in the middle of a trip: installing closes the app. "Always" comes back by itself.
-        val offer = update.version?.takeIf { trip == null || settings.always }
+        val offer = update.version?.takeIf { trip == null || settings.always && always }
         if (offer != null && !update.later) item { UpdateCard(offer, update, installs, { app.scope.launch { app.updates.install() } }) { app.updates.later(true) } }
         item { TripCard(trip, places, onStart = { ready(Then.Trip) }, onStop = { TripService.stop(context) }, onRetry = { app.scope.launch { app.feed.refresh(maxAgeMs = 0) } }) }
         item { RadarCard(trip, places, settings, located, now, onAsk = { ready(Then.Map) }) { app.store.change(it) } }
