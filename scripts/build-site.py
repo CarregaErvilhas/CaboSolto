@@ -21,6 +21,9 @@ SITE_SRC = ROOT / "site"
 BRAND = ROOT / "brand"
 ORIGIN = "https://cabosolto.ocarroeletrico.com"
 REPO_URL = "https://github.com/CarregaErvilhas/CaboSolto"
+# The newest app. GitHub has a single "latest" release per repository: marking an
+# engine release (vX.Y.Z) as the latest breaks this link.
+APK_URL = f"{REPO_URL}/releases/latest/download/cabosolto.apk"
 # Public by design: IndexNow reads /<key>.txt to check who controls the host.
 # .github/workflows/pages.yml submits with the same key, and the shared workflow
 # reads this file first: with another key it stops before submitting.
@@ -58,6 +61,10 @@ STATIC_FILES = (
     "llms.txt",
     "og-pt.png",
     "og-en.png",
+    "android-light-pt.webp",
+    "android-dark-pt.webp",
+    "android-light-en.webp",
+    "android-dark-en.webp",
     f"{INDEXNOW_KEY}.txt",
 )
 
@@ -113,7 +120,46 @@ T = {
             ("Pesquisa de moradas (Nominatim)", "Se escreveres uma terra ou morada, o pedido vai diretamente ao Nominatim do OpenStreetMap (limitado a Portugal, apenas quando submetes). Coordenadas numéricas e ligações do Google Maps são lidas localmente, sem sair do telemóvel."),
             ("Dados dos postos", "A página lê duas listas públicas, sem cookies nem identificação: os postos sem foto no olh'o'posto (olhaoposto.ocarroeletrico.com) e as dúvidas por confirmar no Postos PT (postos.ocarroeletrico.com)."),
             ("Armazenamento local (localStorage)", "Guardamos apenas no teu navegador: o progresso e as paragens da última volta e a app de mapas escolhida (oce.volta), a preferência de tema (cabosolto.theme), o aviso de instalação PWA (cabosolto-install) e a rotação do widget de vizinhos (oce.vizinho.*). Não usamos cookies nem analítica."),
+            ("App para Android", "A tua posição exata nunca sai do telemóvel: a app descarrega as listas de postos inteiras e compara-as aí. Para desenhar as ruas no mapa, pede ao nosso servidor (maptiles.ocarroeletrico.com) o mapa da zona, em quadrados com cerca de 15 km de lado. Podes desligar isso em «Mostrar as ruas». A app não tem conta, anúncios nem analítica. O ficheiro de instalação vem do GitHub."),
         ],
+        "app_title": "App para Android | Cabo Solto — Caça aos Postos",
+        "app_desc": "Instala a app do Cabo Solto no Android: um mapa dos postos por caçar à tua volta e um aviso quando há um mais à frente. Grátis e sem conta.",
+        "app_h1": "A app do Cabo Solto para Android",
+        "app_lead": "Mostra os postos por caçar à tua volta e avisa-te quando há um mais à frente na estrada. Grátis, sem anúncios e sem conta.",
+        "app_get": "Descarregar a app (APK)",
+        "app_needs": "Cerca de 2 MB. Android 10 ou mais recente, com ou sem serviços Google.",
+        "app_shot_light": "O mapa da app no tema claro: as ruas do Porto, o Douro e os postos por caçar em laranja, com o mais próximo a verde",
+        "app_shot_dark": "O mesmo mapa no tema escuro",
+        "app_install_h": "Como se instala",
+        "app_install_p": "A app não está na Play Store, por isso o Android pede uma autorização a mais.",
+        "app_steps": [
+            "No telemóvel, toca em «Descarregar a app (APK)». Se o navegador avisar que o ficheiro pode ser perigoso, confirma que o queres guardar.",
+            "Abre o ficheiro descarregado.",
+            "Se o Android não deixar instalar, abre as definições que ele propõe, liga «Permitir desta fonte» e volta atrás.",
+            "Toca em «Instalar».",
+        ],
+        "app_install_after": "Depois de instalares, podes desligar outra vez essa autorização.",
+        "app_does_h": "O que faz",
+        "app_does": [
+            "Um mapa à tua volta, de 1 a 50 km, com o posto mais próximo assinalado.",
+            "Avisos em silêncio quando há um posto perto ou mais à frente. Escolhes a antecedência e quantos por hora.",
+            "Os avisos também aparecem no ecrã do carro, com Android Auto. A app explica como ligar.",
+            "Tocar num aviso abre o posto no olh'o'posto. As fotos são para quando estiveres parado.",
+        ],
+        "app_update_h": "Como se atualiza",
+        "app_update_p": "A app não se atualiza sozinha. Volta aqui de vez em quando, descarrega a versão nova e instala-a por cima: as tuas definições ficam.",
+        "app_safe_h": "De onde vem o ficheiro",
+        "app_safe_p": "Cada versão é compilada no GitHub a partir do código público e assinada com a nossa chave. O Android só aceita atualizações com essa mesma assinatura.",
+        "app_versions": "Ver todas as versões",
+        "app_privacy": "O que a app faz com a tua localização",
+        "app_other_h": "Não queres instalar?",
+        "app_other_p": "O jogo também funciona no navegador, em qualquer telemóvel. Para iPhone ainda não há app.",
+        "app_other_play": "Jogar no navegador",
+        "app_other_icon": "Pôr o site no ecrã principal",
+        "app_card_h": "Há uma app para Android",
+        "app_card_p": "A app avisa-te quando há um posto por caçar perto de ti ou mais à frente na estrada.",
+        "app_card_cta": "Instalar a app",
+        "foot_app": "App para Android",
         "foot_code": "Código no GitHub",
         "foot_install": "Instalar app",
         "foot_credit": '© O Carro Elétrico · Dados: <a href="https://olhaoposto.ocarroeletrico.com/">olh\'o\'posto</a>, <a href="https://postos.ocarroeletrico.com/">Postos PT</a>, © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors · Pistas de <a href="https://umap.openstreetmap.fr/pt-pt/map/caca-aos-postos-de-carregamento_1386222" rel="noopener">Caça aos Postos</a> (Alexandre Moleiro) · Tipo de letra Nunito (<a href="/fonts/OFL-Nunito.txt">SIL OFL 1.1</a>).',
@@ -184,7 +230,46 @@ T = {
             ("Address lookup (Nominatim)", "If you type a town or address, the query goes directly to OpenStreetMap's Nominatim (restricted to Portugal, only on submit). Coordinates and Google Maps links are parsed locally on your device."),
             ("Charger lists", "The page fetches two public files with no cookies or tracking: stations without photos from olh'o'posto (olhaoposto.ocarroeletrico.com) and open questions from Postos PT (postos.ocarroeletrico.com)."),
             ("Local storage (localStorage)", "Stored only in your browser: your last trip stops, checkmarks and chosen maps app (oce.volta), theme preference (cabosolto.theme), PWA install dismissal (cabosolto-install), and sibling widget rotation (oce.vizinho.*). No cookies, no analytics."),
+            ("Android app", "Your exact position never leaves your phone: the app downloads the whole charger lists and does the matching there. To draw the streets on the map, it asks our server (maptiles.ocarroeletrico.com) for the map of your area, in squares about 15 km wide. You can turn that off with “Show streets”. The app has no account, ads or analytics. The install file comes from GitHub."),
         ],
+        "app_title": "Android app | Cabo Solto — the EV charger photo hunt",
+        "app_desc": "Get the Cabo Solto app for Android: a map of the chargers around you that need a photo or an answer, and a heads-up when one is ahead. Free, no account.",
+        "app_h1": "Cabo Solto for Android",
+        "app_lead": "See the chargers around you that need a photo or an answer, and get a heads-up when one is ahead. Free, with no ads and no account.",
+        "app_get": "Download the app (APK)",
+        "app_needs": "About 2 MB. Android 10 or later, with or without Google services.",
+        "app_shot_light": "The app’s map in the light theme: Porto’s streets, the Douro and the chargers to visit in orange, with the nearest one in teal",
+        "app_shot_dark": "The same map in the dark theme",
+        "app_install_h": "How to install it",
+        "app_install_p": "The app isn’t on the Play Store, so Android asks for one extra permission.",
+        "app_steps": [
+            "On your phone, tap “Download the app (APK)”. If the browser warns that the file might be harmful, confirm that you want to keep it.",
+            "Open the downloaded file.",
+            "If Android won’t install it, open the settings it offers, turn on “Allow from this source” and go back.",
+            "Tap “Install”.",
+        ],
+        "app_install_after": "Once it’s installed, you can turn that permission off again.",
+        "app_does_h": "What it does",
+        "app_does": [
+            "A map of what’s around you, from 1 to 50 km, with the nearest charger marked.",
+            "Silent alerts when a charger is nearby or ahead. You choose how early, and how many an hour.",
+            "Alerts show on your car’s screen too, with Android Auto. The app explains how to turn that on.",
+            "Tapping an alert opens the charger on olh'o'posto. Photos are for when you’ve parked.",
+        ],
+        "app_update_h": "How to update it",
+        "app_update_p": "The app doesn’t update itself. Come back now and then, download the new version and install it over the old one: your settings stay.",
+        "app_safe_h": "Where the file comes from",
+        "app_safe_p": "Each version is built on GitHub from the public code and signed with our key. Android only accepts updates with that same signature.",
+        "app_versions": "See all versions",
+        "app_privacy": "What the app does with your location",
+        "app_other_h": "Rather not install it?",
+        "app_other_p": "The game also works in the browser, on any phone. There is no iPhone app yet.",
+        "app_other_play": "Play in the browser",
+        "app_other_icon": "Add the site to your home screen",
+        "app_card_h": "There’s an Android app",
+        "app_card_p": "The app gives you a heads-up when a charger nearby or ahead needs a photo or an answer.",
+        "app_card_cta": "Get the app",
+        "foot_app": "Android app",
         "foot_code": "Code on GitHub",
         "foot_install": "Install app",
         "foot_credit": '© O Carro Elétrico · Data: <a href="https://olhaoposto.ocarroeletrico.com/en/">olh\'o\'posto</a>, <a href="https://postos.ocarroeletrico.com/">Postos PT</a>, © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors · Leads from <a href="https://umap.openstreetmap.fr/pt-pt/map/caca-aos-postos-de-carregamento_1386222" rel="noopener">Caça aos Postos</a> (Alexandre Moleiro) · Typeface Nunito (<a href="/fonts/OFL-Nunito.txt">SIL OFL 1.1</a>).',
@@ -211,6 +296,7 @@ T = {
 
 ROUTES = {
     "home": {"pt": "/", "en": "/en/"},
+    "android": {"pt": "/android/", "en": "/en/android/"},
     "group": {"pt": "/grupo/", "en": "/en/group/"},
     "privacy": {"pt": "/privacidade/", "en": "/en/privacy/"},
 }
@@ -381,6 +467,7 @@ def render_page(
       <a href="{oop_url}" rel="noopener">olh'o'posto</a>
       <a href="{ROUTES["privacy"][lang]}">{esc(t["nav_privacy"])}</a>
       <a href="{REPO_URL}" rel="noopener">{esc(t["foot_code"])}</a>
+      <a href="{ROUTES["android"][lang]}">{esc(t["foot_app"])}</a>
       <button class="linkbtn" type="button" data-install-open>{esc(t["foot_install"])}</button>
     </nav>
     <p class="foot-credit">{t["foot_credit"]}</p>
@@ -406,6 +493,10 @@ def render_home_body(lang: str) -> str:
       <p class="hero-lead">{esc(t["home_lead"])}</p>
     </div>
   </section>
+  <aside class="app-card">
+    <p><strong>{esc(t["app_card_h"])}</strong> {esc(t["app_card_p"])}</p>
+    <a class="btn primary" href="{ROUTES["android"][lang]}">{esc(t["app_card_cta"])}</a>
+  </aside>
   <section class="game-panel" aria-label="Cabo Solto — Caça aos Postos">
     <div id="volta"></div>
     <noscript><p class="note">{esc(t["noscript"])}</p></noscript>
@@ -414,6 +505,8 @@ def render_home_body(lang: str) -> str:
     <h2 id="how-h">{esc(t["how_h"])}</h2>
     <p>{esc(t["how_1"])}</p>
     <p>{esc(t["how_2_a"])} <a href="{oop_url}" rel="noopener">olh'o'posto</a> {esc(t["how_2_b"])} <a href="https://postos.ocarroeletrico.com/confirmar.html" rel="noopener">Postos PT</a>. {esc(t["how_2_c"])} <a href="{t["oop_rank_url"]}" rel="noopener">{esc(t["how_2_rank"])}</a>, {esc(t["how_2_d"])}</p>
+    <h2>{esc(t["app_card_h"])}</h2>
+    <p>{esc(t["app_card_p"])} <a href="{ROUTES["android"][lang]}">{esc(t["app_card_cta"])}</a></p>
     <h2>{esc(t["chat_h"])}</h2>
     <p>{esc(t["chat_p"])} <a href="{t["ohmigo_url"]}" rel="noopener">{esc(t["chat_cta"])}</a></p>
   </section>"""
@@ -464,9 +557,43 @@ def render_group_body(lang: str, group: dict) -> str:
   </ul>"""
 
 
+def render_android_body(lang: str) -> str:
+    t = T[lang]
+    steps = "\n".join(f"      <li>{esc(x)}</li>" for x in t["app_steps"])
+    does = "\n".join(f"      <li>{esc(x)}</li>" for x in t["app_does"])
+    return f"""  <section class="info-section">
+    <h1>{esc(t["app_h1"])}</h1>
+    <p class="hero-lead">{esc(t["app_lead"])}</p>
+    <p class="app-get"><a class="btn primary" href="{APK_URL}" rel="noopener">{esc(t["app_get"])}</a></p>
+    <p class="app-needs">{esc(t["app_needs"])}</p>
+    <div class="app-shots">
+      <img src="/android-light-{lang}.webp" alt="{esc(t["app_shot_light"])}" width="660" height="1130">
+      <img src="/android-dark-{lang}.webp" alt="{esc(t["app_shot_dark"])}" width="660" height="1130">
+    </div>
+    <h2>{esc(t["app_install_h"])}</h2>
+    <p>{esc(t["app_install_p"])}</p>
+    <ol>
+{steps}
+    </ol>
+    <p>{esc(t["app_install_after"])}</p>
+    <h2>{esc(t["app_does_h"])}</h2>
+    <ul>
+{does}
+    </ul>
+    <p><a href="{ROUTES["privacy"][lang]}#android">{esc(t["app_privacy"])}</a></p>
+    <h2>{esc(t["app_update_h"])}</h2>
+    <p>{esc(t["app_update_p"])}</p>
+    <h2>{esc(t["app_safe_h"])}</h2>
+    <p>{esc(t["app_safe_p"])} <a href="{REPO_URL}/releases" rel="noopener">{esc(t["app_versions"])}</a></p>
+    <h2>{esc(t["app_other_h"])}</h2>
+    <p>{esc(t["app_other_p"])}</p>
+    <p class="mate-links"><a class="btn" href="{ROUTES["home"][lang]}">{esc(t["app_other_play"])}</a> <button class="btn" type="button" data-install-open>{esc(t["app_other_icon"])}</button></p>
+  </section>"""
+
+
 def render_privacy_body(lang: str) -> str:
     t = T[lang]
-    blocks = "\n".join(f"    <h2>{esc(h)}</h2>\n    <p>{esc(p)}</p>" for h, p in t["priv_items"])
+    blocks = "\n".join(f"    <h2{' id=\"android\"' if 'Android' in h else ''}>{esc(h)}</h2>\n    <p>{esc(p)}</p>" for h, p in t["priv_items"])
     return f"""  <section class="info-section">
     <h1>{esc(t["priv_h1"])}</h1>
     <p class="hero-lead">{esc(t["priv_lead"])}</p>
@@ -488,7 +615,7 @@ def render_404_body() -> str:
 
 def build_sitemap(today: str) -> str:
     entries = []
-    for key in ("home", "group", "privacy"):
+    for key in ROUTES:
         pt_url = ORIGIN + ROUTES[key]["pt"]
         en_url = ORIGIN + ROUTES[key]["en"]
         for loc in (pt_url, en_url):
@@ -630,6 +757,28 @@ def build(out: Path, check: bool) -> int:
                 body=render_home_body("en"),
                 extra_css=("/volta.css",),
                 jsonld=jsonld_home("en"),
+                defer_vizinho=True,
+            ),
+        ),
+        (
+            out / "android" / "index.html",
+            render_page(
+                lang="pt",
+                page_key="android",
+                title=T["pt"]["app_title"],
+                description=T["pt"]["app_desc"],
+                body=render_android_body("pt"),
+                defer_vizinho=True,
+            ),
+        ),
+        (
+            out / "en" / "android" / "index.html",
+            render_page(
+                lang="en",
+                page_key="android",
+                title=T["en"]["app_title"],
+                description=T["en"]["app_desc"],
+                body=render_android_body("en"),
                 defer_vizinho=True,
             ),
         ),
