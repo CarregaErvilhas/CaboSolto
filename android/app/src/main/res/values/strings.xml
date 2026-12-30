@@ -29,6 +29,9 @@
     <string name="map_where">%1$s %2$s</string>
     <string name="map_tap">Tap a dot to see that charger.</string>
     <string name="map_radius">Radius</string>
+    <string name="map_streets">Show streets</string>
+    <string name="map_streets_help">Downloads a map of your area, about 15 km across, from our own server. Your exact position stays on your phone.</string>
+    <string name="map_streets_failed">I couldn\'t get the streets. I\'ll try again shortly.</string>
     <string name="map_credit">Roads and towns © OpenStreetMap contributors</string>
     <string name="kilometres">%1$d km</string>
     <string name="north">N</string>

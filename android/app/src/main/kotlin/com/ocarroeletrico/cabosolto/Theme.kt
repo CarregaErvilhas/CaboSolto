@@ -40,6 +40,9 @@ private val Dark = darkColorScheme(
     tertiaryContainer = Color(0xFFEFA02F), onTertiaryContainer = Color(0xFF0F172A),
 )
 
+/** Sea and rivers on the map. */
+val water @Composable get() = if (isSystemInDarkTheme()) Color(0xFF14323F) else Color(0xFFB5DAE8)
+
 @OptIn(ExperimentalTextApi::class)
 private val Nunito = FontFamily(listOf(400, 600, 800).map {
     Font(R.font.nunito, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))

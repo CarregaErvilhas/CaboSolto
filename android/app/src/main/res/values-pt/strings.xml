@@ -19,6 +19,9 @@
     <string name="map_where">A %1$s, para %2$s</string>
     <string name="map_tap">Toca num ponto para veres esse posto.</string>
     <string name="map_radius">Raio</string>
+    <string name="map_streets">Mostrar as ruas</string>
+    <string name="map_streets_help">Descarrega do nosso servidor o mapa da tua zona, com cerca de 15 km de lado. A posição exata fica no telemóvel.</string>
+    <string name="map_streets_failed">Não consegui descarregar as ruas. Volto a tentar daqui a pouco.</string>
     <string name="map_credit">Estradas e localidades © colaboradores do OpenStreetMap</string>
     <string name="kilometres">%1$d km</string>
     <string name="north">N</string>

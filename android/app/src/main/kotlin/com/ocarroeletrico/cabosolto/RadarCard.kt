@@ -34,6 +34,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -53,32 +55,42 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ocarroeletrico.core.AlertEngine
 import com.ocarroeletrico.core.BaseMap
 import com.ocarroeletrico.core.Centre
 import com.ocarroeletrico.core.Fix
 import com.ocarroeletrico.core.Place
+import com.ocarroeletrico.core.Road
+import com.ocarroeletrico.core.STREETS_M
+import com.ocarroeletrico.core.Streets
 import com.ocarroeletrico.core.linksFor
 import com.ocarroeletrico.core.metresBetween
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
 val RADII_KM = listOf(1, 2, 5, 10, 20, 50)
 private const val STALE_MS = 2 * 60_000L
+private const val RETRY_MS = 30_000L
 
 // Further than this, "the nearest one" is no use to anybody.
 private const val FAR_M = 300_000.0
 
 /** What the radar shows: worked out off the main thread, then only drawn. */
-private class Scene(val fix: Fix, val metres: Double, val places: List<Pair<Place, Double>>, val nearest: Pair<Place, Double>?, val map: BaseMap?) {
+private class Scene(val fix: Fix, val metres: Double, val places: List<Pair<Place, Double>>, val nearest: Pair<Place, Double>?, val map: BaseMap?, val streets: List<Streets>) {
     val centre = Centre(fix.lat, fix.lon)
 }
 
-/** The chargers around the person, over the main roads and towns. Nothing is asked by position. */
+/**
+ * The chargers around the person, over the main roads and towns, which come whole. Close up,
+ * whoever asks for them gets the streets too, and only [Block]s are ever asked for.
+ */
 @Composable
 fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean, now: Long, onAsk: () -> Unit, change: ((Settings) -> Settings) -> Unit) = Section(R.string.map) {
     val context = LocalContext.current
@@ -99,12 +111,20 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
     val base by produceState<BaseMap?>(null) { value = context.app.feed.baseMap() }
     val engine = remember(places.list) { AlertEngine(places.list) }
     val metres = settings.mapKm * 1000.0
-    val scene by produceState<Scene?>(null, fix, metres, engine, settings.alerts, base) {
+    val close = metres <= STREETS_M
+    val tiles = remember(fix?.lat, fix?.lon, metres, settings.streets) {
+        if (fix != null && close && settings.streets) Streets.tiles(fix.lat, fix.lon, metres) else emptySet()
+    }
+    val around by produceState<Around?>(null, tiles) {
+        // Again in a while, for whoever comes out of a tunnel.
+        do { value = context.app.streets.around(tiles) } while (value?.missing == true && delay(RETRY_MS) == Unit)
+    }
+    val scene by produceState<Scene?>(null, fix, metres, engine, settings.alerts, base, around) {
         value = fix?.let {
             withContext(Dispatchers.Default) {
                 val found = engine.around(it.lat, it.lon, settings.alerts, metres)
                 val nearest = found.firstOrNull() ?: engine.around(it.lat, it.lon, settings.alerts, FAR_M).firstOrNull()
-                Scene(it, metres, found, nearest, base?.around(it.lat, it.lon, metres))
+                Scene(it, metres, found, nearest, base?.around(it.lat, it.lon, metres), if (close) around?.streets.orEmpty() else emptyList())
             }
         }
     }
@@ -127,7 +147,15 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
     Bar(R.string.map_radius, stringResource(R.string.kilometres, settings.mapKm), RADII_KM.indexOf(settings.mapKm).coerceAtLeast(0), RADII_KM.indices) { i ->
         change { it.copy(mapKm = RADII_KM[i]) }
     }
-    if (s?.map != null) Text(
+    if (close) {
+        Toggle(R.string.map_streets, settings.streets) { on -> change { it.copy(streets = on) } }
+        val failed = settings.streets && around?.missing == true
+        Text(
+            stringResource(if (failed) R.string.map_streets_failed else R.string.map_streets_help), style = MaterialTheme.typography.bodySmall,
+            color = if (failed) MaterialTheme.colorScheme.error else muted,
+        )
+    }
+    if (s?.map != null || s?.streets?.isNotEmpty() == true) Text(
         stringResource(R.string.map_credit),
         Modifier.clickable(role = Role.Button) { context.go(Alerts.open("https://www.openstreetmap.org/copyright")) },
         style = MaterialTheme.typography.bodySmall, color = muted,
@@ -164,6 +192,7 @@ private fun Radar(scene: Scene, shown: String?, description: String, onChoose: (
     val colours = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val north = stringResource(R.string.north)
+    val blue = water
     val current by rememberUpdatedState(shown)
     val choose by rememberUpdatedState(onChoose)
     var side by remember { mutableIntStateOf(0) }
@@ -182,14 +211,13 @@ private fun Radar(scene: Scene, shown: String?, description: String, onChoose: (
             }
             .drawWithCache {
                 val side = size.width
-                val roads = scene.map?.roads.orEmpty().groupBy { it.rank }.mapValues { (_, roads) ->
-                    Path().apply {
-                        for (road in roads) for (i in road.line.indices step 2) {
-                            val o = scene.at(road.line[i + 1], road.line[i], side)
-                            if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y)
-                        }
-                    }
+                fun Path.add(line: DoubleArray) {
+                    for (i in line.indices step 2) scene.at(line[i + 1], line[i], side).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) }
                 }
+                // The small ones first, under the others.
+                val lines = scene.map?.roads.orEmpty() + scene.streets.flatMap { it.roads }
+                val roads = lines.groupBy { it.rank }.toSortedMap(reverseOrder()).mapValues { (_, roads) -> Path().apply { roads.forEach { add(it.line) } } }
+                val sea = Path().apply { for (s in scene.streets) for (rings in s.water) for (ring in rings) { add(ring); close() } }
                 val taken = marks.mapTo(mutableListOf()) { Rect(it.at, it.radius.toPx() + 2.dp.toPx()) }
                 // Each distance goes on its ring, wherever around it no charger is.
                 val signs = (listOf(1.0 to north) + listOf(0.5, 1.0).map { it to distance(context, scene.metres * it) }).mapNotNull { (part, words) ->
@@ -205,12 +233,24 @@ private fun Radar(scene: Scene, shown: String?, description: String, onChoose: (
                     text to box.topLeft
                 }
                 val towns = towns(scene, side, measurer, type.labelMedium, 30.dp.toPx(), taken)
+                val names = names(scene, side, measurer, type.labelMedium.copy(fontSize = 10.sp, lineHeight = 10.sp), taken)
+                val halo = Stroke(3.dp.toPx(), join = StrokeJoin.Round)
                 onDrawBehind {
+                    drawPath(sea, blue)
                     roads.forEach { (rank, path) ->
-                        drawPath(path, colours.outline.copy(alpha = if (rank == 0) 0.6f else 0.35f), style = Stroke((if (rank == 0) 2.5.dp else 1.5.dp).toPx()))
+                        val wide = if (rank == 0) 2.5.dp else if (rank == 4) 1.2.dp else if (scene.streets.isEmpty()) 1.5.dp else 2.dp
+                        drawPath(path, colours.outline.copy(alpha = if (rank == 0) 0.6f else if (scene.streets.isEmpty()) 0.35f else 0.55f), style = Stroke(wide.toPx()))
                     }
                     for (i in 1..4) drawCircle(colours.primary.copy(alpha = if (i % 2 == 0) 0.45f else 0.2f), side / 2 * i / 4 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
-                    (towns + signs.drop(1)).forEach { (text, o) -> drawText(text, colours.onSurfaceVariant, o) }
+                    for (n in names) rotate(n.degrees, n.at) {
+                        val o = n.at - Offset(n.text.size.width / 2f, n.text.size.height / 2f)
+                        drawText(n.text, colours.surfaceVariant, o, drawStyle = halo)
+                        drawText(n.text, colours.onSurfaceVariant, o, drawStyle = Fill)
+                    }
+                    for ((text, o) in towns + signs.drop(1)) {
+                        if (scene.streets.isNotEmpty()) drawText(text, colours.surfaceVariant, o, drawStyle = halo)
+                        drawText(text, colours.onSurfaceVariant, o, drawStyle = Fill)
+                    }
                     drawText(signs[0].first, colours.primary, signs[0].second)
                 }
             },
@@ -278,4 +318,73 @@ private fun towns(scene: Scene, side: Float, measurer: TextMeasurer, style: Text
         taken += box
         add(text to box.topLeft)
     }
+}
+
+// As street signs do.
+private val SHORT = mapOf("Avenida" to "Av.", "Rua" to "R.", "Travessa" to "Tv.", "Estrada" to "Est.")
+
+/** A street's name, turned to go along it. */
+private class Name(val text: TextLayoutResult, val at: Offset, val degrees: Float)
+
+/** The names that fit on a straight stretch of their street, the main ones first. */
+private fun names(scene: Scene, side: Float, measurer: TextMeasurer, style: TextStyle, taken: MutableList<Rect>): List<Name> = buildList {
+    val middle = Offset(side / 2, side / 2)
+    val streets = scene.streets.flatMap { it.roads }.filter { it.name != null }.groupBy { it.name!! }
+    for ((name, lines) in streets.entries.sortedBy { (_, lines) -> lines.minOf(Road::rank) }) {
+        if (size == 12) break
+        val text = measurer.measure(SHORT.entries.fold(name) { n, (long, short) -> if (n.startsWith("$long ")) short + n.drop(long.length) else n }, style, maxLines = 1)
+        val wide = text.size.width.toFloat()
+        // The letters themselves: the line has air above and below.
+        val high = text.size.height * 0.65f
+        if (wide > side / 2) continue
+        for (points in joined(lines.map { r -> List(r.line.size / 2) { scene.at(r.line[2 * it + 1], r.line[2 * it], side) } })) {
+            val (at, turn) = straight(points, wide) { at, along ->
+                // Boxes along the name: one around it all would be mostly empty.
+                val boxes = List((wide / high).toInt() + 1) { i -> Rect(at + along * ((i + 0.5f) * high - wide / 2), high / 2) }
+                (boxes.all { b -> (b.center - middle).getDistance() < side / 2 - high && taken.none { it.overlaps(b) } }).also { if (it) taken += boxes }
+            } ?: continue
+            // Never upside down.
+            add(Name(text, at, if (turn > 90) turn - 180 else if (turn < -90) turn + 180 else turn))
+            break
+        }
+    }
+}
+
+/** A street comes in pieces, cut at crossings and at the tiles' edges. Those that go straight on from one another are one line. */
+private fun joined(pieces: List<List<Offset>>): List<List<Offset>> {
+    val left = pieces.sortedByDescending { it.size }.toMutableList()
+    fun onwards(start: List<Offset>): List<Offset> {
+        var line = start
+        while (true) {
+            val end = line.last()
+            val way = end - line[line.lastIndex - 1]
+            val (piece, next, _) = left.flatMap { listOf(it to it, it to it.asReversed()) }.filter { (_, p) -> (p[0] - end).getDistance() < 2 }.map { (piece, p) ->
+                val turn = p[1] - p[0]
+                Triple(piece, p, (way.x * turn.x + way.y * turn.y) / (way.getDistance() * turn.getDistance()))
+            }.filter { it.third > 0.9f }.maxByOrNull { it.third } ?: return line
+            left.remove(piece)
+            line = line + next.drop(1)
+        }
+    }
+    return buildList { while (left.isNotEmpty()) add(onwards(onwards(left.removeAt(0)).asReversed())) }
+}
+
+/** The middle and the angle of the first nearly straight stretch that is long enough, and that [fits]. */
+private fun straight(line: List<Offset>, length: Float, fits: (at: Offset, along: Offset) -> Boolean): Pair<Offset, Float>? {
+    // Points close enough together to try all along a long straight one.
+    val points = line.zipWithNext { a, b -> List(((b - a).getDistance() / 12).toInt() + 1) { a + (b - a) * (it / ((b - a).getDistance() / 12).toInt().plus(1f)) } }.flatten() + line.last()
+    for (i in points.indices) {
+        var walked = 0f
+        for (j in i + 1..points.lastIndex) {
+            walked += (points[j] - points[j - 1]).getDistance()
+            val across = points[j] - points[i]
+            if (walked < length) continue
+            if (across.getDistance() > walked * 0.98f) {
+                val at = points[i] + across / 2f
+                if (fits(at, across / across.getDistance())) return at to Math.toDegrees(atan2(across.y, across.x).toDouble()).toFloat()
+            }
+            break
+        }
+    }
+    return null
 }

@@ -420,7 +420,7 @@ internal fun Bar(label: Int, shown: String, value: Int, range: IntRange, onChang
 }
 
 @Composable
-private fun Toggle(label: Int, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+internal fun Toggle(label: Int, on: Boolean, onChange: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
     Arrangement.SpaceBetween, Alignment.CenterVertically,
 ) {

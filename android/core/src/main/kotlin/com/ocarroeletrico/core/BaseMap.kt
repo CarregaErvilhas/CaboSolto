@@ -16,10 +16,16 @@ const val BASE_MAP_URL = "https://postos.ocarroeletrico.com/data/basemap.json"
 /** [rank]: 0 city, 1 town, 2 village, 3 suburb. */
 class Town(val name: String, val lat: Double, val lon: Double, val rank: Int)
 
-/** [rank]: 0 motorway, 1 trunk, 2 primary. [line]: longitude, latitude, longitude, latitude... */
-class Road(val rank: Int, val line: DoubleArray) {
-    private val lons = line.filterIndexed { i, _ -> i % 2 == 0 }.let { it.min()..it.max() }
-    private val lats = line.filterIndexed { i, _ -> i % 2 == 1 }.let { it.min()..it.max() }
+/** [rank]: 0 motorway, 1 trunk, 2 primary, 3 other through roads, 4 streets. [line]: longitude, latitude, longitude, latitude... */
+class Road(val rank: Int, val line: DoubleArray, val name: String? = null) {
+    private val lons = span(0)
+    private val lats = span(1)
+
+    private fun span(first: Int): ClosedRange<Double> {
+        var (min, max) = line[first] to line[first]
+        for (i in first until line.size step 2) { min = minOf(min, line[i]); max = maxOf(max, line[i]) }
+        return min..max
+    }
 
     internal fun touches(lats: ClosedRange<Double>, lons: ClosedRange<Double>) =
         this.lats.start <= lats.endInclusive && this.lats.endInclusive >= lats.start &&
