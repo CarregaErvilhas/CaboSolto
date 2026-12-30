@@ -15,6 +15,7 @@
 | `site/` | Static site assets (`site.css`, `boot.js`, `app.js`, `nominatim.js`, `site.webmanifest`, `CNAME`, `robots.txt`, `llms.txt`, the `og-*.png` link-preview images and the IndexNow key file) | GitHub Pages build |
 | `scripts/build-site.py` | Stdlib-only static site generator (builds PT/EN pages, group page from `brand/group.json`, `sitemap.xml`, and validates strict CSP) | CI and Pages deploy |
 | `scripts/make-og-image.py` | Draws `site/og-pt.png` and `site/og-en.png` with a local Chromium. Run by hand when the mascot or the text changes | Nobody at build time |
+| `android/` | Prototype Android app: silent alerts for places ahead that need a photo or an answer. Its own Gradle build, see [`android/README.md`](android/README.md) | People who install the APK |
 | `brand/` | Git submodule of [CarregaErvilhas/Brand](https://github.com/CarregaErvilhas/Brand) (Nunito font, group data, mascots, `install.js`, `vizinho.js`) | Site build |
 | `SHA256SUMS` | SHA-256 digests of `volta.js`, `volta-ui.js`, and `volta.css` | `check.py` |
 | `check.py` | Stdlib-only verifier for the kit or a built site (`--against <dir>`) | CI |
@@ -42,6 +43,7 @@ When changing `volta.js`, `volta-ui.js`, or `volta.css`, regenerate checksums fi
 ## Releases & Deployment
 
 - **Website:** deploys automatically to GitHub Pages on push to `main` (`.github/workflows/pages.yml`). One-time setup: GitHub Pages source "GitHub Actions", custom domain `cabosolto.ocarroeletrico.com` (CNAME to `carregaervilhas.github.io`). After each push deploy, the `indexnow` job submits the sitemap with the group's shared workflow (see the README of [CarregaErvilhas/.github](https://github.com/CarregaErvilhas/.github)).
+- **Android app:** tag `android-vX.Y.Z` on `main`. `android-release.yml` publishes the signed APK as a GitHub release (see [`android/README.md`](android/README.md)).
 - **Engine releases:** tag `vX.Y.Z` on `main`. Dependabot proposes new semver tags weekly to MCP consumers.
 
 ## Licence & Contributing
