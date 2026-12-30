@@ -1,41 +1,53 @@
-# Publishes the Android app: a tag android-vX.Y.Z on main becomes a GitHub release with a
-# signed cabosolto.apk. The engine's own tags are vX.Y.Z (release.yml).
+# Publishes the Android app: when appVersion goes up on main, that commit becomes a GitHub
+# release, android-vX.Y.Z, with a signed cabosolto.apk. The engine's tags are vX.Y.Z
+# (release.yml).
 #
-# The key only exists in the "android-release" environment, which only these tags can use,
-# and only the job that signs can read it: no Gradle, plugin or library runs there.
+# The key only exists in the "android-release" environment, which only main can use, and only
+# the job that signs can read it: no Gradle, plugin or library runs there.
 # android/scripts/new-key.sh sets it all up.
 name: Android release
 on:
   push:
-    tags: ['android-v*']
+    branches: [main]
+    paths: ["android/app/build.gradle.kts"]
+  # To try again after a failure.
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # With "pipefail", which is not the default: a version that is wrong has to stop here.
+        shell: bash
+        run: |
+          gh release list --limit 1000 --exclude-drafts --json tagName --jq '.[].tagName' > "$RUNNER_TEMP/releases"
+          android/scripts/release-version.sh < "$RUNNER_TEMP/releases" | tee -a "$GITHUB_OUTPUT"
+
   build:
+    needs: version
+    if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - name: Check the tag
-        run: |
-          if ! grep -Eq '^android-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$' <<< "$GITHUB_REF_NAME"; then
-            echo "::error::Tag '$GITHUB_REF_NAME' must match android-vX.Y.Z, with Y and Z up to 99"
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_REF_NAME is not on main"
-            exit 1
-          fi
-          if ! grep -qxF "val appVersion = \"${GITHUB_REF_NAME#android-v}\"" android/app/build.gradle.kts; then
-            echo "::error::appVersion in android/app/build.gradle.kts is not ${GITHUB_REF_NAME#android-v}"
-            exit 1
-          fi
       - run: scripts/check-wrapper.sh
         working-directory: android
       - run: ./gradlew --no-daemon :core:test :app:lintRelease :app:assembleRelease
@@ -48,7 +60,7 @@ jobs:
           retention-days: 1
 
   publish:
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: android-release
@@ -93,8 +105,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          version="${GITHUB_REF_NAME#android-v}"
           cat > notes.md <<EOF
           Descarrega \`cabosolto.apk\` no telemóvel e abre-o. Precisa do Android 10 ou mais recente. As versões novas instalam-se por cima.
 
@@ -102,5 +114,11 @@ jobs:
 
           Certificate SHA-256: \`$CERT_SHA256\`
           EOF
-          gh release create "$GITHUB_REF_NAME" cabosolto.apk cabosolto.apk.sha256 \
-            --verify-tag --title "Cabo Solto para Android $version" --notes-file notes.md
+          # A tag left by somebody on another commit would be used as it is.
+          tagged=$(gh api "repos/$GH_REPO/git/matching-refs/tags/android-v$VERSION" --jq ".[] | select(.ref == \"refs/tags/android-v$VERSION\") | .ref")
+          if [ -n "$tagged" ] && [ "$(gh api "repos/$GH_REPO/commits/android-v$VERSION" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "::error::android-v$VERSION already exists, on another commit"
+            exit 1
+          fi
+          gh release create "android-v$VERSION" cabosolto.apk cabosolto.apk.sha256 --target "$GITHUB_SHA" \
+            --latest --title "Cabo Solto para Android $VERSION" --notes-file notes.md

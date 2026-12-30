@@ -1,0 +1,26 @@
+# The site's download button is GitHub's "latest" release, and there is only one of those per
+# repository. When some other release takes it, such as the engine's, this gives it back to
+# the app.
+name: Android stays the latest release
+on:
+  release:
+    types: [published, edited]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}
+jobs:
+  latest:
+    if: ${{ !startsWith(github.event.release.tag_name, 'android-v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          releases=$(gh release list --limit 1000 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName')
+          newest=$(sed -n '/^android-v/p' <<< "$releases" | sort -V | tail -n 1)
+          if [ -n "$newest" ]; then gh release edit "$newest" --latest; fi
