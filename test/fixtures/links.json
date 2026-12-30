@@ -1,0 +1,8 @@
+{
+  "HUB-w1": { "pt": { "page": "https://olhaoposto.ocarroeletrico.com/locais/HUB-w1", "photo": "https://olhaoposto.ocarroeletrico.com/enviar?local=HUB-w1" },
+    "en": { "page": "https://olhaoposto.ocarroeletrico.com/en/locations/HUB-w1", "photo": "https://olhaoposto.ocarroeletrico.com/en/upload?local=HUB-w1" } },
+  "EST-w2": { "pt": { "page": "https://olhaoposto.ocarroeletrico.com/locais/EST-w2", "photo": "https://olhaoposto.ocarroeletrico.com/enviar?local=EST-w2" },
+    "en": { "page": "https://olhaoposto.ocarroeletrico.com/en/locations/EST-w2", "photo": "https://olhaoposto.ocarroeletrico.com/en/upload?local=EST-w2" } },
+  "EDP-PRT-00009": { "pt": { "page": "https://olhaoposto.ocarroeletrico.com/postos/EDP-PRT-00009", "photo": "https://olhaoposto.ocarroeletrico.com/enviar?posto=EDP-PRT-00009" },
+    "en": { "page": "https://olhaoposto.ocarroeletrico.com/en/stations/EDP-PRT-00009", "photo": "https://olhaoposto.ocarroeletrico.com/en/upload?posto=EDP-PRT-00009" } }
+}

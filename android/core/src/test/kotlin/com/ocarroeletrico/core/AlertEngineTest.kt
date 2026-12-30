@@ -8,7 +8,7 @@ import org.junit.Test
 
 class AlertEngineTest {
     private fun place(id: String, lat: Double, lon: Double, photo: Boolean = true, maybe: Boolean = false, asks: Int = 0) =
-        Place(id, lat, lon, id, null, photo, maybe, List(asks) { Ask("$id$it", listOf("?"), false) })
+        Place(id, lat, lon, Words(id, id), photo, maybe, List(asks) { Ask("$id$it", listOf("?")) })
 
     private fun fix(lat: Double, lon: Double, kmh: Double, bearing: Double?, t: Long = 0) =
         Fix(lat, lon, kmh / 3.6, bearing, 5.0, t)

@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "generatedAt": "2000-01-01T00:00:00.000Z",
+  "credit": { "name": "Somebody", "url": "https://example.org/map" },
+  "hints": [{ "pt": "Diz o que viste", "en": "Say what you saw" }, { "pt": "Outra ajuda", "en": "Another hint" }],
+  "places": [
+    { "id": "HUB-w1", "lat": 41.157, "lon": -8.579, "name": "AVR-00064", "photo": true, "city": "Porto", "access": "customers",
+      "asks": [{ "id": "EDP-PRT-00009", "lat": 41.1571, "lon": -8.579, "text": ["Aceita cartão?", " Quantas tomadas? "], "hints": [0, 1], "tasks": ["card"], "access": "private" }] },
+    { "id": "EDP-PRT-00001", "lat": 41.15704, "lon": -8.579, "name": "Porto", "photo": true, "city": "Porto" },
+    { "id": "EDP-PRT-00002", "lat": 41.15704, "lon": -8.579, "name": { "pt": "Posto em Porto", "en": "Charger in Porto" },
+      "asks": [{ "id": "EDP-PRT-00002", "lat": 41.15704, "lon": -8.579, "text": ["Nada no local"], "found": "empty" }] },
+    { "id": "CNF-7cc6e8869e", "lat": 41.158, "lon": -8.58, "name": { "pt": "Possível posto", "en": "Possible charger" }, "photo": true, "maybe": true,
+      "asks": [
+        { "id": "CNF-7cc6e8869e", "lat": 41.158, "lon": -8.58, "text": ["Possível novo posto"], "lead": true, "hints": [0], "found": "empty" },
+        { "id": "OSM-n2", "lat": 41.158, "lon": -8.58, "text": ["?"] }
+      ] },
+    { "id": "OSM-n3", "lat": 41.159, "lon": -8.578, "name": "OSM-n3", "maybe": true, "status": "missing_from_nap",
+      "asks": [{ "id": "OSM-n3", "lat": 41.159, "lon": -8.578, "text": ["Verificar se ainda existe"] }] }
+  ]
+}

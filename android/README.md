@@ -8,13 +8,13 @@ A silent alert when an EV charging location ahead of you needs a photo or an ans
 
 | Path | What |
 | --- | --- |
-| `core/` | Plain Kotlin, no Android. `Missions.kt` is the same merge as `missions()` in `../volta.js`, which stays the reference; `AlertEngine.kt` decides when to alert; `simulatedDrive()` makes a test trip; `BaseMap.kt` (roads and towns) and `Streets.kt` (streets, from a PMTiles file) are what the map is drawn on |
-| `app/` | The app: `TripService` (location while trip mode is on), `Alerts` (notifications), `Feed` (the two public files), `Store` (what is kept on the phone), `MainActivity` (the screen), `RadarCard` (the map), `Here` (the position while the map is on screen), `StreetMap` (downloads and keeps the streets), `Updates` (finds and installs new versions) |
-| `scripts/parity.mjs` | Writes what `volta.js` makes of the current data, for `ParityTest` |
+| `core/` | Plain Kotlin, no Android. `Missions.kt` reads olh'o'posto's list of missions, as `readMissions()` in `../volta.js` does, and changes nothing in it; `AlertEngine.kt` decides when to alert; `simulatedDrive()` makes a test trip; `BaseMap.kt` (roads and towns) and `Streets.kt` (streets, from a PMTiles file) are what the map is drawn on |
+| `app/` | The app: `TripService` (location while trip mode is on), `Alerts` (notifications), `Feed` (the public list), `Store` (what is kept on the phone), `MainActivity` (the screen), `RadarCard` (the map), `Here` (the position while the map is on screen), `StreetMap` (downloads and keeps the streets), `Updates` (finds and installs new versions) |
 
 ## Decisions
 
-- **The position never leaves the phone.** The two public files, and the map's main roads and towns, are downloaded whole, and the matching happens on the phone.
+- **The position never leaves the phone.** The public list, and the map's main roads and towns, are downloaded whole, and the matching happens on the phone.
+- **The app has no rules about places.** Which ones exist, their names and texts come from the list. The app only leaves out what the person turned off (photos, questions, unconfirmed places).
 - **The streets are asked for by area, never by position.** Up to a radius of 2 km the map draws them from the group's own copy of OpenStreetMap (`maptiles.ocarroeletrico.com`), too big to download whole. The app asks for blocks about 15 km wide, so our server learns the area, and near the edge of a block it asks for the next one too. The app says so before it asks for the location, and "Show streets" turns it off.
 - **No Google Play Services.** Android's own `LocationManager` works on every phone.
 - **Trip mode is a foreground service** started from the open app. It needs location only "while using the app", and stops by itself after 45 minutes in the same place.
@@ -35,7 +35,6 @@ JDK 17 or newer and the Android SDK (platform 37.2).
 
 ```sh
 ./gradlew :app:assemblePrototipo   # the APK to install
-node scripts/parity.mjs ../volta.js
 ./gradlew :core:test :app:lint
 ```
 

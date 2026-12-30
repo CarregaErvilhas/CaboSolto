@@ -5,7 +5,7 @@ import org.junit.Test
 
 class MapTest {
     private fun place(id: String, lat: Double, photo: Boolean = true, maybe: Boolean = false) =
-        Place(id, lat, -8.0, null, null, photo, maybe, if (photo) emptyList() else listOf(Ask(id, listOf("x"), false)))
+        Place(id, lat, -8.0, Words(id, id), photo, maybe, if (photo) emptyList() else listOf(Ask(id, listOf("x"))))
 
     @Test fun `the closest first, only what the settings ask for, only within the radius`() {
         val engine = AlertEngine(listOf(place("far", 40.1), place("b", 40.02), place("a", 39.99), place("ask", 40.001, photo = false), place("maybe", 40.002, maybe = true)))

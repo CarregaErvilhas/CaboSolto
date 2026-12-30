@@ -9,8 +9,8 @@
 
 | Path | What | Used by |
 | --- | --- | --- |
-| `volta.js` | Pure ES-module engine (no DOM, no network, no storage): mission merging, route planning, link encoding/decoding, maps links, and MCP answer formatting | This site, `OlhaOPosto` MCP, `ohmigo-mcp` |
-| `volta-ui.js` | Page widget (`mount(root, { lang, geocode, sitesUrl, confirmUrl, load })`): form, stop-by-stop list, map-app selector, progress marks, and shareable `#v1=...` links | This site |
+| `volta.js` | Pure ES-module engine (no DOM, no network, no storage): reading the list of missions, route planning, link encoding/decoding, maps links, and MCP answer formatting | This site, `OlhaOPosto` MCP, `ohmigo-mcp` |
+| `volta-ui.js` | Page widget (`mount(root, { lang, geocode, load })`): form, stop-by-stop list, map-app selector, progress marks, and shareable `#v1=...` links | This site |
 | `volta.css` | Styles for `volta-ui.js`, using theme CSS custom properties | This site |
 | `site/` | Static site assets (`site.css`, `boot.js`, `app.js`, `nominatim.js`, `site.webmanifest`, `CNAME`, `robots.txt`, `llms.txt`, the `og-*.png` link-preview images, the `android-*.webp` screenshots of the app and the IndexNow key file) | GitHub Pages build |
 | `scripts/build-site.py` | Stdlib-only static site generator (builds PT/EN pages, the Android app's install page (`/android/`), group page from `brand/group.json`, `sitemap.xml`, and validates strict CSP) | CI and Pages deploy |
@@ -18,8 +18,8 @@
 | `android/` | Prototype Android app: silent alerts for places ahead that need a photo or an answer. Its own Gradle build, see [`android/README.md`](android/README.md) | People who install the APK |
 | `brand/` | Git submodule of [CarregaErvilhas/Brand](https://github.com/CarregaErvilhas/Brand) (Nunito font, group data, mascots, `install.js`, `vizinho.js`) | Site build |
 | `SHA256SUMS` | SHA-256 digests of `volta.js`, `volta-ui.js`, and `volta.css` | `check.py` |
-| `check.py` | Stdlib-only verifier for the kit or a built site (`--against <dir>`) | CI |
-| `test/` | Node test suite (`volta.test.mjs`, `volta-ui.test.mjs`, fake DOM `dom.mjs`) | CI |
+| `check.py` | Stdlib-only verifier for the kit, a built site (`--against <dir>`) or the code that shows the game elsewhere (`--client <file>…`) | CI here and in the MCP consumers |
+| `test/` | Node test suite (`volta.test.mjs`, `volta-ui.test.mjs`, fake DOM `dom.mjs`). `fixtures/missions.json` is a list with what a client might be tempted to leave out or rename: every reader is tested on it | CI, the Android app's tests and the MCP consumers |
 
 ## Local development & checks
 
@@ -34,11 +34,16 @@ python3 check.py --against _site
 
 When changing `volta.js`, `volta-ui.js`, or `volta.css`, regenerate checksums first with `python3 check.py --write-sums`.
 
+## Where the data comes from
+
+olh'o'posto's [`GET /api/v1/missions`](https://olhaoposto.ocarroeletrico.com/api/v1/missions) is the only source: every place that needs a photo or an answer, with its name, its questions, what to tell whoever answers and whom to credit. Nothing here, on the web or on Android, leaves a place out, joins two or changes a text, beyond what the person turns off. A new rule goes in olh'o'posto.
+
 ## How MCP consumers use `volta.js`
 
 1. Add this repo as a git submodule at `cabosolto/`, and include `gitsubmodule` in `.github/dependabot.yml`.
-2. Import directly from `cabosolto/volta.js` (e.g. `plan`, `missions`, `tripAnswer`, `LIMITS`, `SITES_URL`, `CONFIRM_URL`).
+2. Import directly from `cabosolto/volta.js` (`readMissions`, `plan`, `tripAnswer`, `LIMITS`, `MISSIONS_URL`), and show the places as `readMissions` gives them.
 3. Pass `page: 'https://cabosolto.ocarroeletrico.com/'` (or `/en/` for English) to `tripAnswer`.
+4. In CI, run `python3 cabosolto/check.py --client <the files that import it>`, and test the tool on `cabosolto/test/fixtures/missions.json`: every id, name and text must come out unchanged.
 
 ## Releases & Deployment
 

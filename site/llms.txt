@@ -15,5 +15,4 @@ O cálculo da volta corre no dispositivo do utilizador: o ponto de partida nunca
 ## Fontes de dados e código
 
 - [Código no GitHub](https://github.com/CarregaErvilhas/CaboSolto): motor `volta.js`, interface `volta-ui.js`, estilos `volta.css` e este site (MIT)
-- [olh'o'posto](https://olhaoposto.ocarroeletrico.com/api/v1/sites): lista pública dos postos sem foto
-- [Postos PT](https://postos.ocarroeletrico.com/data/confirmar.json): lista pública das dúvidas por confirmar no local
+- [olh'o'posto](https://olhaoposto.ocarroeletrico.com/api/v1/missions): lista pública dos sítios que precisam de uma foto ou de uma resposta

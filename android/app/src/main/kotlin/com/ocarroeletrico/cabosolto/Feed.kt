@@ -3,10 +3,9 @@ package com.ocarroeletrico.cabosolto
 import android.content.Context
 import com.ocarroeletrico.core.BASE_MAP_URL
 import com.ocarroeletrico.core.BaseMap
-import com.ocarroeletrico.core.CONFIRM_URL
+import com.ocarroeletrico.core.MISSIONS_URL
 import com.ocarroeletrico.core.Place
-import com.ocarroeletrico.core.SITES_URL
-import com.ocarroeletrico.core.missions
+import com.ocarroeletrico.core.readMissions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +22,7 @@ import java.net.URL
 data class Places(val list: List<Place> = emptyList(), val timeMs: Long = 0, val loading: Boolean = false, val failed: Boolean = false)
 
 /**
- * The two public files the site reads, whole: the servers never learn where the person is.
+ * The public list the site reads, whole: the servers never learn where the person is.
  * The last good copy stays on the phone, for where there is no network.
  */
 class Feed(context: Context) {
@@ -36,25 +35,20 @@ class Feed(context: Context) {
     /** Downloads what is older than [maxAgeMs], or anything after a failure, which [state] shows. */
     suspend fun refresh(maxAgeMs: Long = HOUR_MS) = lock.withLock {
         withContext(Dispatchers.IO) {
-            val sites = File(dir, "sites.json")
-            val confirm = File(dir, "confirm.json")
-            if (_state.value.timeMs == 0L && sites.exists()) {
-                runCatching { parse(sites, confirm) }.onSuccess { _state.value = Places(it, sites.lastModified()) }
+            val file = File(dir, "missions.json")
+            if (_state.value.timeMs == 0L && file.exists()) {
+                runCatching { readMissions(file.readText()) }.onSuccess { _state.value = Places(it, file.lastModified()) }
             }
             val now = _state.value
             if (!now.failed && now.timeMs > 0 && System.currentTimeMillis() - now.timeMs in 0 until maxAgeMs) return@withContext
             _state.value = now.copy(loading = true, failed = false)
             try {
-                val newSites = download(SITES_URL, sites)
-                val newConfirm = download(CONFIRM_URL, confirm)
+                val new = download(MISSIONS_URL, file)
                 // Read before it replaces the good copy.
-                val list = if (newSites || newConfirm || now.timeMs == 0L) {
-                    parse(File(dir, if (newSites) "sites.json.new" else "sites.json"), File(dir, if (newConfirm) "confirm.json.new" else "confirm.json"))
-                } else now.list
-                if (newSites) commit(sites)
-                if (newConfirm) commit(confirm)
+                val list = if (new || now.timeMs == 0L) readMissions(File(dir, if (new) "missions.json.new" else "missions.json").readText()) else now.list
+                if (new) commit(file)
                 val time = System.currentTimeMillis()
-                sites.setLastModified(time)
+                file.setLastModified(time)
                 _state.value = Places(list, time)
             } catch (e: CancellationException) {
                 _state.value = now
@@ -86,8 +80,6 @@ class Feed(context: Context) {
             runCatching { BaseMap.parse(file.readText()) }.getOrNull()
         }
     }
-
-    private fun parse(sites: File, confirm: File) = missions(sites.readText(), if (confirm.exists()) confirm.readText() else null)
 
     private fun tag(file: File) = File(dir, file.name + ".etag")
 

@@ -97,10 +97,7 @@
     <string name="wants_answer">Falta uma resposta</string>
     <string name="wants_both">Faltam foto e resposta</string>
     <string name="maybe">Pode não haver posto</string>
-    <string name="lead_credit">%1$s (pista de Alexandre Moleiro)</string>
-    <string name="unnamed">Posto</string>
-    <string name="unnamed_city">Posto em %1$s</string>
-    <string name="unnamed_maybe_city">Possível posto em %1$s</string>
+    <string name="lead_credit">%1$s (pista de %2$s)</string>
     <string name="you">Tu</string>
     <string name="reply">Visto</string>
     <string name="mark_seen">Marcar como visto</string>
