@@ -43,7 +43,7 @@ When changing `volta.js`, `volta-ui.js`, or `volta.css`, regenerate checksums fi
 ## Releases & Deployment
 
 - **Website:** deploys automatically to GitHub Pages on push to `main` (`.github/workflows/pages.yml`). One-time setup: GitHub Pages source "GitHub Actions", custom domain `cabosolto.ocarroeletrico.com` (CNAME to `carregaervilhas.github.io`). After each push deploy, the `indexnow` job submits the sitemap with the group's shared workflow (see the README of [CarregaErvilhas/.github](https://github.com/CarregaErvilhas/.github)).
-- **Android app:** tag `android-vX.Y.Z` on `main`. `android-release.yml` publishes the signed APK as a GitHub release (see [`android/README.md`](android/README.md)).
+- **Android app:** a merge that raises `appVersion` is a release. `android-release.yml` tags it `android-vX.Y.Z` and publishes the signed APK as a GitHub release (see [`android/README.md`](android/README.md)).
 - **Engine releases:** tag `vX.Y.Z` on `main`. Dependabot proposes new semver tags weekly to MCP consumers.
 
 ## Licence & Contributing

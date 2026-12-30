@@ -22,7 +22,7 @@ if [ -e "$folder" ]; then
   exit 1
 fi
 
-# Only the tags of the app's releases may use the environment.
+# Only main may use the environment.
 gh api -X PUT "repos/$repo/environments/$environment" --input - > /dev/null <<'JSON'
 {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 JSON
@@ -33,9 +33,9 @@ if grep -q '^ANDROID_KEYSTORE[[:space:]]' <<< "$secrets"; then
   exit 1
 fi
 policies="repos/$repo/environments/$environment/deployment-branch-policies"
-allowed=$(gh api "$policies" --jq '.branch_policies[] | select(.type == "tag") | .name')
-if ! grep -qxF 'android-v*' <<< "$allowed"; then
-  gh api -X POST "$policies" -f name='android-v*' -f type=tag > /dev/null
+allowed=$(gh api "$policies" --jq '.branch_policies[] | select(.type == "branch") | .name')
+if ! grep -qxF main <<< "$allowed"; then
+  gh api -X POST "$policies" -f name=main -f type=branch > /dev/null
 fi
 
 mkdir "$folder"

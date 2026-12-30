@@ -10,7 +10,7 @@
 - **Privacy invariant:** The starting point never leaves the user's device — never store it in `localStorage`, never put it in shared `#v1=...` links, and never send it to our servers. Only the user-chosen maps app receives it when opening a full route or return leg, and Nominatim only receives typed place names on submit (never coordinates).
 - **Strict CSP & ASCII:** `volta.js`, `volta-ui.js`, and `volta.css` stay strictly ASCII with English comments. No inline scripts, no inline styles, and zero HTML-string sinks (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `Function`) anywhere in the site or engine so strict `script-src 'self'; style-src 'self'` CSP holds.
 - **No build dependencies:** Plain ES modules targeting Node 24+ and modern browsers; Python stdlib only for `check.py` and `scripts/build-site.py`.
-- **Android app (`android/`):** Prototype, and the one exception to "no build dependencies": Kotlin and Gradle, never part of the site build. `android/core` repeats the merge of `missions()` in `volta.js`, which stays the reference: after changing it, update `Missions.kt` and run `ParityTest` (`android/README.md`). The position never leaves the phone: the map's streets are asked for in blocks about 15 km wide, never smaller. Its releases are tags `android-vX.Y.Z`, never `vX.Y.Z`, which are the engine's; the signing key never enters the repo.
+- **Android app (`android/`):** Prototype, and the one exception to "no build dependencies": Kotlin and Gradle, never part of the site build. `android/core` repeats the merge of `missions()` in `volta.js`, which stays the reference: after changing it, update `Missions.kt` and run `ParityTest` (`android/README.md`). The position never leaves the phone: the map's streets are asked for in blocks about 15 km wide, never smaller. A merge that raises `appVersion` publishes a release, tagged `android-vX.Y.Z` by `android-release.yml`: never tag it by hand, nor as `vX.Y.Z`, which is the engine's; the signing key never enters the repo.
 - **After any change:** Run:
   ```sh
   python3 check.py --write-sums   # if volta.js, volta-ui.js or volta.css changed
@@ -21,6 +21,6 @@
   python3 check.py --against _site
   ```
   CI runs the same checks.
-- **Releases:** Ship engine changes to MCP consumers by tagging `vX.Y.Z` on `main` (Dependabot bumps consumer submodules between semver tags). The site deploys automatically on push to `main` via `.github/workflows/pages.yml`. Tagging and merging are the maintainer's call.
+- **Releases:** Ship engine changes to MCP consumers by tagging `vX.Y.Z` on `main` (Dependabot bumps consumer submodules between semver tags). The site deploys automatically on push to `main` via `.github/workflows/pages.yml`. The Android app is released by the merge that raises its `appVersion`. Tagging and merging are the maintainer's call.
 - **Contributions:** Commits require `git commit -s` (DCO). Merges are by PR into a protected `main` (squash or rebase only).
 - **Public repo hygiene:** No IPs, cloud resource IDs, personal emails, cloud account/org names, people's names, or dates of our own changes (except `.github/CODEOWNERS`, public GitHub org URLs, and the credit a licence or permission requires: `LEAD_CREDIT` in `volta.js` and the footer credit to Alexandre Moleiro's uMap).
