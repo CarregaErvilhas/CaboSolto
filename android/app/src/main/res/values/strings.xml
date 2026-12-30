@@ -141,10 +141,7 @@
         <item quantity="one">%1$d more right next to it</item>
         <item quantity="other">%1$d more right next to it</item>
     </plurals>
-    <string name="lead_credit">%1$s (note by Alexandre Moleiro)</string>
-    <string name="unnamed">Charger</string>
-    <string name="unnamed_city">Charger in %1$s</string>
-    <string name="unnamed_maybe_city">Possible charger in %1$s</string>
+    <string name="lead_credit">%1$s (note by %2$s)</string>
     <string name="you">You</string>
     <string name="reply">Got it</string>
     <string name="mark_seen">Mark as read</string>

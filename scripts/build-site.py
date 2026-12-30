@@ -36,7 +36,7 @@ CSP = (
     "img-src 'self' data:; "
     "font-src 'self'; "
     "connect-src 'self' https://olhaoposto.ocarroeletrico.com "
-    "https://postos.ocarroeletrico.com https://nominatim.openstreetmap.org; "
+    "https://nominatim.openstreetmap.org; "
     "manifest-src 'self'; "
     "form-action 'none'; "
     "base-uri 'self'"
@@ -118,7 +118,7 @@ T = {
         "priv_items": [
             ("Localização e ponto de partida", "A localização do dispositivo só é pedida quando carregas em «Usar a minha localização» e fica apenas em memória. Não é guardada em localStorage nem incluída na ligação partilhada (#v1=…). Só a app de mapas que escolheres a recebe, se abrires lá a volta toda ou o caminho de regresso."),
             ("Pesquisa de moradas (Nominatim)", "Se escreveres uma terra ou morada, o pedido vai diretamente ao Nominatim do OpenStreetMap (limitado a Portugal, apenas quando submetes). Coordenadas numéricas e ligações do Google Maps são lidas localmente, sem sair do telemóvel."),
-            ("Dados dos postos", "A página lê duas listas públicas, sem cookies nem identificação: os postos sem foto no olh'o'posto (olhaoposto.ocarroeletrico.com) e as dúvidas por confirmar no Postos PT (postos.ocarroeletrico.com)."),
+            ("Dados dos postos", "A página lê uma lista pública, sem cookies nem identificação: os sítios que precisam de uma foto ou de uma resposta, no olh'o'posto (olhaoposto.ocarroeletrico.com)."),
             ("Armazenamento local (localStorage)", "Guardamos apenas no teu navegador: o progresso e as paragens da última volta e a app de mapas escolhida (oce.volta), a preferência de tema (cabosolto.theme), o aviso de instalação PWA (cabosolto-install) e a rotação do widget de vizinhos (oce.vizinho.*). Não usamos cookies nem analítica."),
             ("App para Android", "A tua posição exata nunca sai do telemóvel: a app descarrega as listas de postos inteiras e compara-as aí. Para desenhar as ruas no mapa, pede ao nosso servidor (maptiles.ocarroeletrico.com) o mapa da zona, em quadrados com cerca de 15 km de lado. Podes desligar isso em «Mostrar as ruas». A app não tem conta, anúncios nem analítica. O ficheiro de instalação vem do GitHub, e é lá que a app vê, cerca de uma vez por dia, se há uma versão nova."),
         ],
@@ -228,7 +228,7 @@ T = {
         "priv_items": [
             ("Location and starting point", "Device location is requested only when you press \"Use my location\" and stays in memory. It is never written to localStorage and never placed in shared links (#v1=…). Only the maps app you choose receives it if you open the full trip or the return leg there."),
             ("Address lookup (Nominatim)", "If you type a town or address, the query goes directly to OpenStreetMap's Nominatim (restricted to Portugal, only on submit). Coordinates and Google Maps links are parsed locally on your device."),
-            ("Charger lists", "The page fetches two public files with no cookies or tracking: stations without photos from olh'o'posto (olhaoposto.ocarroeletrico.com) and open questions from Postos PT (postos.ocarroeletrico.com)."),
+            ("Charger lists", "The page fetches one public list with no cookies or tracking: the places that need a photo or an answer, from olh'o'posto (olhaoposto.ocarroeletrico.com)."),
             ("Local storage (localStorage)", "Stored only in your browser: your last trip stops, checkmarks and chosen maps app (oce.volta), theme preference (cabosolto.theme), PWA install dismissal (cabosolto-install), and sibling widget rotation (oce.vizinho.*). No cookies, no analytics."),
             ("Android app", "Your exact position never leaves your phone: the app downloads the whole charger lists and does the matching there. To draw the streets on the map, it asks our server (maptiles.ocarroeletrico.com) for the map of your area, in squares about 15 km wide. You can turn that off with “Show streets”. The app has no account, ads or analytics. The install file comes from GitHub, and the app checks there about once a day for a new version."),
         ],

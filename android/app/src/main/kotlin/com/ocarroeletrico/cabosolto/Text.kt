@@ -39,9 +39,7 @@ fun ago(context: Context, timeMs: Long, nowMs: Long): String {
 fun date(context: Context, timeMs: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale(context)).format(Date(timeMs))
 
-fun Place.title(context: Context): String = name ?: city?.let {
-    context.getString(if (maybe) R.string.unnamed_maybe_city else R.string.unnamed_city, it)
-} ?: context.getString(R.string.unnamed)
+fun Place.title(context: Context): String = name.of(locale(context).language)
 
 /** What to do there: the short part first, for a glance; then the questions. */
 fun Place.wants(context: Context, others: Int): String = buildList {
@@ -51,8 +49,8 @@ fun Place.wants(context: Context, others: Int): String = buildList {
 }.joinToString(". ") + "."
 
 fun Place.questions(context: Context): List<String> = asks.flatMap { a ->
-    a.text.map { if (a.lead) context.getString(R.string.lead_credit, it) else it }
-} + asks.flatMap { it.hints }.distinct().map { if (locale(context).language == "pt") it.pt else it.en }
+    a.text.map { q -> a.credit?.let { context.getString(R.string.lead_credit, q, it.name) } ?: q }
+} + asks.flatMap { it.hints }.distinct().map { it.of(locale(context).language) }
 
 fun Alert.where(context: Context): String = seconds?.let {
     context.getString(R.string.alert_ahead, distance(context, metres), duration(context, it))

@@ -3,31 +3,17 @@
 // The engine only: no DOM, no network, no storage, so the sites and the MCP
 // servers run the same code. The page is volta-ui.js.
 //
-// Input, both public files with open CORS:
-//   sites    olh'o'posto GET /api/v1/sites: where a photo is missing
-//   confirm  Postos PT data/confirmar.json: the open questions
+// Input: olh'o'posto's GET /api/v1/missions, a public file with open CORS. Which
+// places and questions exist, their names and texts are decided there. Nothing
+// here leaves one out, joins two or changes a word: a new rule goes in that list.
 //
 // Distances are straight lines times a margin and speeds are averages, so
 // every figure is an estimate: show it as one. The start never leaves here.
 
-export const SITES_URL = 'https://olhaoposto.ocarroeletrico.com/api/v1/sites';
-export const CONFIRM_URL = 'https://postos.ocarroeletrico.com/data/confirmar.json';
+export const MISSIONS_URL = 'https://olhaoposto.ocarroeletrico.com/api/v1/missions';
+const VERSION = 1; // of the list's shape
 const OOP = 'https://olhaoposto.ocarroeletrico.com';
-// The leads are his, used with permission: show this next to their text.
-export const LEAD_CREDIT = {
-  name: 'Alexandre Moleiro',
-  url: 'https://umap.openstreetmap.fr/pt-pt/map/caca-aos-postos-de-carregamento_1386222',
-};
 
-// A question this close to a place without a photo is asked there: the same
-// charger often has one id in each file. Only when no other place is nearly
-// as close: in a hub several stations can sit metres apart.
-const SAME_PLACE_KM = 0.02;
-const SAME_PLACE_NEAR_KM = 0.06;
-// A question that used to be attached to a nearby station under the old
-// 60 m rule, but now keeps its own stop. Shared v1 links name the station:
-// remember the old one so resume() still finds the question.
-const oldStation = new WeakMap();
 // stop: minutes to park or walk up, look and take a photo; ask: to answer.
 const MODES = {
   foot: { detour: 1.3, stop: 3, ask: 2, kmh: () => 4.5 },
@@ -40,7 +26,6 @@ export const LIMITS = { minutes: [15, 480], km: [1, 300], stops: 24 };
 // What a stop is worth against the time it costs.
 const WORTH = { photo: 3, ask: 2 };
 const MAX_CANDIDATES = 400;
-const CLOSED = new Set(['customers', 'private']);
 
 const rad = (d) => (d * Math.PI) / 180;
 export function kmBetween(a, b) {
@@ -49,148 +34,33 @@ export function kmBetween(a, b) {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 const isPoint = (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
-const CODE_RE = /^(?:MOBI-)?[A-Z]{3}-\d{4,5}$/i;
-const textOf = (v) => (typeof v === 'string' ? v.trim() || null : null);
-const normName = (s) => (s ? String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() : '');
-const hasCityWord = (addr, nCity) => nCity !== '' && ` ${normName(addr)} `.includes(` ${nCity} `);
 
-// Every place worth a visit: { id, lat, lon, name, photo, maybe, asks }.
-// `maybe`: there may be no charger there. An ask: { id, text, tasks, hints, lead, osm };
-// `hints`: what to tell whoever answers, [{ pt, en }], as the questions file has them.
-// A row that can't be read is left out. When a file has rows and none can be, it
-// is not what it was, and this throws: the caller may still have a good one.
-export function missions(sites, confirm) {
-  const all = [];
-  const byId = new Map();
-  const grid = new Map();
-  const cell = (lat, lon) => [Math.floor(lat * 1000), Math.floor(lon * 1000)];
-  const put = (p) => {
-    all.push(p);
-    byId.set(p.id, p);
-    const k = cell(p.lat, p.lon).join();
-    grid.set(k, [...(grid.get(k) || []), p]);
-    return p;
-  };
-  const nearest = (at) => {
-    const [y, x] = cell(at.lat, at.lon);
-    const near = [];
-    for (let i = -1; i <= 1; i++) {
-      for (let j = -1; j <= 1; j++) {
-        for (const p of grid.get([y + i, x + j].join()) || []) {
-          const km = kmBetween(at, p);
-          if (km <= SAME_PLACE_NEAR_KM) near.push([km, p]);
-        }
-      }
-    }
-    near.sort((a, b) => a[0] - b[0] || (a[1].id < b[1].id ? -1 : 1));
-    if (!near.length || near[0][0] > SAME_PLACE_KM) return null;
-    if (near.length > 1 && near[1][0] < near[0][0] * 2) return null;
-    return near[0][1];
-  };
-  const asked = (confirm && confirm.rows) || [];
-  const told = (confirm && confirm.hints) || {};
-  // Each text once, trimmed: the same as Missions.kt.
-  const hintsOf = (tasks) => [...new Map(tasks
-    .map((k) => (Object.hasOwn(told, k) ? told[k] : null))
-    .map((h) => h && { pt: textOf(h.pt), en: textOf(h.en) })
-    .filter((h) => h && h.pt && h.en)
-    .map((h) => [JSON.stringify([h.pt, h.en]), h])).values()];
-  const readable = asked.filter((r) => isPoint(r) && Array.isArray(r.raw));
-  if (asked.length && !readable.length) throw new TypeError('rows');
-  // Nobody is sent to a charger they can't walk up to: a hotel's or a shop's,
-  // for its customers only, or a private one. olh'o'posto leaves them out of
-  // the sites; the questions say it themselves.
-  const rows = readable.filter((r) => !CLOSED.has(r.access));
-  // Someone has been there and found nothing: no question, and no photo to take
-  // unless it turned out to be a station.
-  const isEmpty = (r) => !!r.lead && r.lead.found === 'empty';
-  const empty = new Set(readable.filter(isEmpty).map((r) => r.oop));
-  const list = (sites && sites.sites) || [];
-  let read = 0;
-  const sitePlaces = new Set();
-  // Priority of a place's current name: 0 = none/vague, 1 = operator fallback,
-  // 2 = address fallback, 3 = descriptive name (never overwritten by fallbacks).
-  const nameRank = new WeakMap();
-  // The ones with a photo too: a question belongs to the same place before and
-  // after its photo, or a shared trip would lose it.
-  for (const s of list) {
-    if (!Array.isArray(s)) continue;
-    const [id, lat, lon, , photo, name, state] = s;
-    if (typeof id !== 'string' || !isPoint({ lat, lon })) continue;
-    read++;
-    const maybe = state === 'unconfirmed';
-    const clean = textOf(name);
-    if (!(maybe && empty.has(id))) {
-      const p = put({ id, lat, lon, name: clean, city: null, photo: !photo, maybe, asks: [] });
-      sitePlaces.add(p);
-      nameRank.set(p, clean && !CODE_RE.test(clean) ? 3 : 0);
-    }
-  }
-  if (list.length && !read) throw new TypeError('sites');
-  const oldNearest = (at) => {
-    const [y, x] = cell(at.lat, at.lon);
-    let best = null;
-    let d = SAME_PLACE_NEAR_KM;
-    for (let i = -1; i <= 1; i++) {
-      for (let j = -1; j <= 1; j++) {
-        for (const p of grid.get([y + i, x + j].join()) || []) {
-          if (!sitePlaces.has(p)) continue;
-          const km = kmBetween(at, p);
-          if (km < d || (km === d && (!best || p.id < best.id))) { best = p; d = km; }
-        }
-      }
-    }
-    return best;
-  };
-  for (const r of rows) {
-    const text = r.raw.filter(Boolean);
-    if (!r.oop || !text.length || isEmpty(r)) continue;
-    let place = byId.get(r.oop) || nearest(r);
-    if (!place) {
-      place = put({ id: r.oop, lat: r.lat, lon: r.lon, name: null, city: null, photo: false, maybe: !!r.lead, asks: [] });
-      nameRank.set(place, 0);
-      const old = oldNearest(r);
-      if (old) oldStation.set(place, { id: old.id, lat: old.lat, lon: old.lon, name: old.name, maybe: old.maybe });
-    }
-    const rowCity = textOf(r.city);
-    if (rowCity && !place.city) place.city = rowCity;
-    const nCity = normName(place.city);
-    if (place.name && nCity && normName(place.name) === nCity) {
-      place.name = null;
-      nameRank.set(place, 0);
-    }
-    const rawName = textOf(r.name);
-    const rowName = rawName && !CODE_RE.test(rawName) && (!nCity || normName(rawName) !== nCity) ? rawName : null;
-    const rawLead = textOf(r.lead && r.lead.place);
-    const leadPlace = rawLead && (!nCity || normName(rawLead) !== nCity) ? rawLead : null;
-    const rowAddr = textOf(r.address);
-    const rowOp = textOf(r.op);
-    let cand = null;
-    let rank = 0;
-    if (rowName || leadPlace) {
-      cand = rowName || leadPlace;
-      rank = 3;
-    } else if (rowAddr && (!nCity || normName(rowAddr) !== nCity)) {
-      cand = place.city && !hasCityWord(rowAddr, nCity) ? `${rowAddr}, ${place.city}` : rowAddr;
-      rank = 2;
-    } else if (rowOp) {
-      cand = [rowOp, place.city].filter(Boolean).join(', ');
-      rank = 1;
-    }
-    if (cand && rank > (nameRank.get(place) || 0)) {
-      place.name = cand;
-      nameRank.set(place, rank);
-    }
-    const tasks = Array.isArray(r.tasks) ? r.tasks : [];
-    place.asks.push({ id: r.oop, text, tasks, hints: hintsOf(tasks), lead: !!r.lead, osm: r.el || null });
-  }
-  return all.filter((p) => p.photo || p.asks.length);
+// The list, ready to use: every place in it, { id, lat, lon, name, photo, maybe,
+// asks }. `photo`: one is wanted. `maybe`: there may be no charger there. An ask:
+// { id, text, hints, credit }; `hints`: what to tell whoever answers, [{ pt, en }];
+// `credit`: whose note it is, to show and link next to the text, else null (it
+// comes from OpenStreetMap). `name` and hints go through textIn().
+// Throws when the file is not what this reads: the caller may still have a good one.
+export function readMissions(file) {
+  if (!file || file.v !== VERSION || !Array.isArray(file.places)) throw new TypeError('missions');
+  const { credit, hints = [] } = file;
+  return file.places.map((p) => {
+    if (!isPoint(p) || typeof p.id !== 'string' || !textIn(p.name, 'pt')) throw new TypeError('missions: place');
+    return {
+      id: p.id, lat: p.lat, lon: p.lon, name: p.name, photo: !!p.photo, maybe: !!p.maybe,
+      asks: (p.asks || []).map((a) => ({
+        id: a.id, text: a.text, hints: (a.hints || []).map((i) => hints[i]), credit: a.lead ? credit : null,
+      })),
+    };
+  });
 }
+// A text of the list: a string when it is the same in both languages.
+export const textIn = (text, lang) => (text && typeof text === 'object' ? text[lang === 'en' ? 'en' : 'pt'] : text);
 
 const worth = (p) => (p.photo ? WORTH.photo : 0) + (p.asks.length ? WORTH.ask : 0);
 
 // { start: {lat, lon}, mode: 'foot'|'micro'|'car', minutes?, km?, stops?, skip? } over
-// the places of missions(). At least one of minutes and km. The trip ends where
+// the places of readMissions(). At least one of minutes and km. The trip ends where
 // it starts. Returns { stops: [{...place, legKm, legMinutes, stopMinutes}],
 // km, minutes, travelMinutes, backKm, backMinutes }; no stops when nothing fits.
 /** @param {any[]} places
@@ -283,55 +153,14 @@ export function resume(places, { ids, mode }) {
   if (!Object.hasOwn(MODES, mode)) throw new RangeError('mode');
   const m = MODES[mode];
   const byId = new Map(places.map((p) => [p.id, p]));
-  const legacy = new Map();
-  for (const p of places) {
-    const station = oldStation.get(p);
-    if (!station) continue;
-    const entry = legacy.get(station.id) || { station, places: [] };
-    entry.places.push(p);
-    legacy.set(station.id, entry);
-  }
-  const wanted = new Set(ids);
-  const found = [];
-  const seen = new Set();
-  let gone = 0;
-  for (const id of ids) {
-    if (seen.has(id)) continue;
-    const p = byId.get(id);
-    const old = legacy.get(id);
-    if (p) {
-      seen.add(p.id);
-      const asks = [...p.asks];
-      // Questions named explicitly in the link are their own stops; only
-      // recover the ones an older link lost when it named the station alone.
-      for (const q of old ? old.places : []) {
-        if (wanted.has(q.id) || seen.has(q.id)) continue;
-        seen.add(q.id);
-        for (const a of q.asks) if (!asks.some((x) => x.id === a.id)) asks.push(a);
-      }
-      found.push(asks.length === p.asks.length ? p : { ...p, asks });
-    } else if (old && old.places.some((q) => !wanted.has(q.id))) {
-      // The station is gone: one stop with the station's id keeps the old
-      // link writable (24 stops at most) and still resolves after a reload.
-      seen.add(id);
-      const asks = [];
-      for (const q of old.places) {
-        if (wanted.has(q.id) || seen.has(q.id)) continue;
-        seen.add(q.id);
-        for (const a of q.asks) if (!asks.some((x) => x.id === a.id)) asks.push(a);
-      }
-      const s = old.station;
-      found.push({ id, lat: s.lat, lon: s.lon, name: s.name, photo: false, maybe: !!s.maybe, asks });
-    } else {
-      gone++;
-    }
-  }
+  const wanted = [...new Set(ids)];
+  const found = wanted.map((id) => byId.get(id)).filter(Boolean);
   const stops = found.map((p, i) => {
     const legKm = i ? kmBetween(found[i - 1], p) * m.detour : null;
     return { ...p, legKm, legMinutes: i ? (legKm / m.kmh(legKm)) * 60 : null, stopMinutes: m.stop + (p.asks.length ? m.ask : 0) };
   });
   return {
-    stops, gone,
+    stops, gone: wanted.length - found.length,
     km: null, minutes: null, travelMinutes: null, backKm: null, backMinutes: null,
   };
 }
@@ -385,8 +214,8 @@ export function routeLinks(start, stops, mode, waypoints = 9) {
   return out;
 }
 
-// Where to send the photo or the answer, on olh'o'posto. Comments hang from
-// the id of the question, not of the stop: it may be another page.
+// Where to send the photo or the answer, on olh'o'posto. A question is on the
+// page of its own id, not of the stop's, just above the comments that answer it.
 export function sendLinks(p, lang) {
   const en = lang === 'en';
   const base = OOP + (en ? '/en' : '');
@@ -395,7 +224,7 @@ export function sendLinks(p, lang) {
   return {
     page: page(p.id),
     photo: `${base}/${en ? 'upload' : 'enviar'}?${isLocation(p.id) ? 'local' : 'posto'}=${id}`,
-    answers: p.asks.map((a) => `${page(a.id)}#comentarios`),
+    answers: p.asks.map((a) => `${page(a.id)}#por-confirmar`),
   };
 }
 
@@ -431,10 +260,7 @@ export function tripAnswer(trip, { start, mode, lang = 'pt', page }) {
       return {
         n: i + 1,
         id: p.id,
-        name: p.name || (p.city
-          ? (p.maybe ? (lang === 'en' ? `Possible charger in ${p.city}` : `Poss\u00edvel posto em ${p.city}`)
-            : (lang === 'en' ? `Charger in ${p.city}` : `Posto em ${p.city}`))
-          : null),
+        name: textIn(p.name, lang),
         lat: p.lat,
         lon: p.lon,
         km_from_previous: round(p.legKm),
@@ -444,13 +270,13 @@ export function tripAnswer(trip, { start, mode, lang = 'pt', page }) {
         directions: goLinks(p, mode).google,
         ...(p.photo ? { send_photo: links.photo } : {}),
         ...(p.asks.length ? {
-          questions: p.asks.map((a, k) => ({ text: a.text, answer_at: links.answers[k], ...(a.lead ? { credit: LEAD_CREDIT } : {}) })),
+          questions: p.asks.map((a, k) => ({ text: a.text, answer_at: links.answers[k], ...(a.credit ? { credit: a.credit } : {}) })),
         } : {}),
       };
     }),
     // What to tell whoever answers, each once for the whole trip.
     ...((hints) => (hints.length ? { when_answering: hints } : {}))(
-      [...new Set(trip.stops.flatMap((p) => p.asks.flatMap((a) => (a.hints || []).map((h) => (lang === 'en' ? h.en : h.pt)))))]),
+      [...new Set(trip.stops.flatMap((p) => p.asks.flatMap((a) => a.hints.map((h) => textIn(h, lang)))))]),
     back_km: round(trip.backKm),
     back_minutes: Math.round(trip.backMinutes),
     ...(trip.stops.length ? {

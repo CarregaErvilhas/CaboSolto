@@ -4,9 +4,14 @@
   check.py                 the kit itself: files, CSP/ASCII guards, SHA256SUMS
   check.py --write-sums    rewrite SHA256SUMS after changing a file
   check.py --against DIR   compare a site's served copy with this kit
+  check.py --client FILE…  check that a client only reads the game's list
 
 DIR is the folder a site serves these files from:
 DIR/volta.js, DIR/volta-ui.js, DIR/volta.css.
+
+FILE is the code that shows the game somewhere else (an MCP server). Which places and
+questions exist, their names and texts are decided once, in olh'o'posto's
+/api/v1/missions: a client that reads what that list is made from is deciding again.
 
 Stdlib only, so any consumer's CI can run it from the submodule.
 """
@@ -23,6 +28,9 @@ BANNED_JS_SINKS = re.compile(
 INLINE_STYLE_WRITE = re.compile(
     r"\.style\s*[.=]|setAttribute\s*\(\s*['\"]style['\"]"
 )
+# The files the list is made from. Joining them here is how each client got rules of its own.
+SOURCES = re.compile(r"/api/v1/sites\b|\bconfirmar\.json\b|\bchargers\.json\b")
+CLIENTS = ("volta.js", "volta-ui.js", "site/*.js", "android/core/src/main/**/*.kt", "android/app/src/main/**/*.kt")
 
 errors = []
 
@@ -52,6 +60,29 @@ def check_files():
             m_style = INLINE_STYLE_WRITE.search(src)
             if m_style:
                 err(f"{f}: inline style write {m_style.group(0)!r} breaks strict style-src 'self' CSP")
+
+
+def check_clients(paths):
+    for path in paths:
+        try:
+            src = Path(path).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            err(f"{path}: {e}")
+            continue
+        for n, line in enumerate(src.splitlines(), 1):
+            m = SOURCES.search(line)
+            if m:
+                err(f"{path}:{n}: {m.group(0)}: read /api/v1/missions instead, and put the rule there")
+
+
+def own_clients():
+    found = []
+    for pattern in CLIENTS:
+        paths = sorted(ROOT.glob(pattern))
+        if not paths:
+            err(f"{pattern}: no such file to check")
+        found += paths
+    return found
 
 
 def read_sums():
@@ -117,11 +148,14 @@ def main(argv):
     if len(argv) == 2 and argv[0] == "--against":
         check_sums()
         against(argv[1])
+    elif len(argv) > 1 and argv[0] == "--client":
+        check_clients(argv[1:])
     elif argv:
         print(__doc__.strip(), file=sys.stderr)
         return 2
     else:
         check_files()
+        check_clients(own_clients())
         check_sums()
     for e in errors:
         print(f"error: {e}", file=sys.stderr)

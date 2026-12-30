@@ -1,61 +1,64 @@
 package com.ocarroeletrico.core
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.io.File
 
+/** On the files of ../../test/fixtures, the same ones volta.js and the MCP servers are tested with. */
 class MissionsTest {
-    private fun sites(photo: String) = """{"sites":[["AAA-0001",38.7,-9.1,1,$photo]]}"""
+    private fun fixture(name: String) = File("../../test/fixtures/$name").readText()
 
-    @Test fun `a file that lost its list is refused, an empty list is not`() {
-        for (bad in listOf("""{"sites":{"a":[]}}""", """{"error":"x"}""", "[]", """{"sites":[1,2]}""")) {
-            assertThrows(bad, IllegalArgumentException::class.java) { missions(bad, null) }
+    /** It has what the app used to leave out or rename. */
+    @Test fun `the list goes through as it is, every place, name and text, and no other`() {
+        val json = fixture("missions.json")
+        val file = Json.parseToJsonElement(json).jsonObject
+        fun words(e: Any?) = when (e) {
+            is JsonObject -> Words(e["pt"]!!.jsonPrimitive.content, e["en"]!!.jsonPrimitive.content)
+            else -> (e as JsonPrimitive).content.let { Words(it, it) }
         }
-        assertThrows(IllegalArgumentException::class.java) { missions(sites("0"), """{"rows":{}}""") }
-        assertEquals(0, missions("""{"sites":[]}""", """{"rows":[]}""").size)
+        val hints = file["hints"]!!.jsonArray.map(::words)
+        val credit = file["credit"]!!.jsonObject.let { Credit(it["name"]!!.jsonPrimitive.content, it["url"]!!.jsonPrimitive.content) }
+        val expected = file["places"]!!.jsonArray.map { it.jsonObject }.map { p ->
+            fun number(k: String) = p[k]!!.jsonPrimitive.content.toDouble()
+            Place(
+                p["id"]!!.jsonPrimitive.content, number("lat"), number("lon"), words(p["name"]), "photo" in p, "maybe" in p,
+                p["asks"]?.jsonArray.orEmpty().map { it.jsonObject }.map { a ->
+                    Ask(
+                        a["id"]!!.jsonPrimitive.content, a["text"]!!.jsonArray.map { it.jsonPrimitive.content },
+                        a["hints"]?.jsonArray.orEmpty().map { hints[it.jsonPrimitive.content.toInt()] }, credit.takeIf { "lead" in a },
+                    )
+                },
+            )
+        }
+        assertEquals(5, expected.size)
+        assertEquals(expected, readMissions(json))
     }
 
-    @Test fun `the photo count means what it means in JavaScript`() {
-        for (none in listOf("0", "0.0", "0e0", "false", "null", "\"\"")) assertEquals(none, 1, missions(sites(none), null).size)
-        for (some in listOf("1", "2.0", "true")) assertEquals(some, 0, missions(sites(some), null).size)
+    @Test fun `another version, or something else, is refused, and an empty list is not`() {
+        fun file(place: String, v: String = "1") = """{"v":$v,"hints":[],"places":[$place]}"""
+        val good = """{"id":"A","lat":38.7,"lon":-9.1,"name":"X"}"""
+        assertEquals(1, readMissions(file(good)).size)
+        assertEquals(0, readMissions(file("")).size)
+        val bad = listOf(
+            "[]", "{}", """{"v":1}""", """{"sites":[]}""", """{"v":1,"places":{}}""", file(good, "2"), file("1"),
+            file(good.replace("38.7", "null")), file(good.replace("38.7", "99")), file(good.replace("\"X\"", "\"\"")), file(good.replace("\"A\"", "7")),
+        )
+        for (json in bad) assertThrows(json, IllegalArgumentException::class.java) { readMissions(json) }
     }
 
-    private fun row(oop: String, lat: Int, more: String = "") = """{"oop":"$oop","lat":$lat,"lon":0,"raw":["x"]$more}"""
-
-    // The same cases as in test/volta.test.mjs.
-    @Test fun `what to tell whoever answers comes with the file`() {
-        val rows = listOf(
-            row("A", 0, ""","tasks":["model","card","qr"]"""),
-            row("B", 5, ""","tasks":["model","odd"]"""),
-            row("C", 10),
-        ).joinToString()
-        fun read(more: String) = missions("""{"sites":[]}""", """{"rows":[$rows]$more}""").map { it.asks[0].hints }
-        val pay = """{"pt":"Diz","en":"Say"}"""
-        assertEquals(
-            listOf(listOf(Hint("Diz", "Say")), emptyList(), emptyList()),
-            read(""","hints":{"card":$pay,"qr":$pay,"odd":{"pt":"so"}}"""),
-        )
-        // Trimmed, and two with the same Portuguese but another English are two.
-        assertEquals(
-            listOf(Hint("Diz", "Say"), Hint("Diz", "Tell")),
-            read(""","hints":{"card":{"pt":" Diz\n","en":"Say "},"qr":{"pt":"Diz","en":"Tell"}}""")[0],
-        )
-        // An older file, or one with something else there, has none.
-        for (old in listOf("", ""","hints":[1]""")) assertEquals(old, 0, read(old).sumOf { it.size })
-    }
-
-    @Test fun `nobody is sent to a charger only for customers, or a private one`() {
-        val closed = listOf(
-            row("EDP-PRT-00001", 10, ""","access":"customers""""),
-            row("EDP-PRT-00002", 20, ""","access":"private""""),
-            row("HUB-w1", 0, ""","access":"customers""""), // its question goes, its photo stays
-        )
-        val list = missions("""{"sites":[["HUB-w1",0,0,1,0]]}""", """{"rows":[${(closed + row("EDP-PRT-00004", 30)).joinToString()}]}""")
-        assertEquals(listOf(Triple("HUB-w1", true, 0), Triple("EDP-PRT-00004", false, 1)), list.map { Triple(it.id, it.photo, it.asks.size) })
-        // Found empty still counts: no photo to take there.
-        val gone = row("CNF-1", 0, ""","access":"private","lead":{"found":"empty"}""")
-        assertEquals(0, missions("""{"sites":[["CNF-1",0,0,1,0,null,"unconfirmed"]]}""", """{"rows":[$gone]}""").size)
-        // A file with only those is a good file.
-        assertEquals(0, missions("""{"sites":[]}""", """{"rows":[${closed[0]}]}""").size)
+    @Test fun `the same addresses as volta js`() {
+        for ((id, by) in Json.parseToJsonElement(fixture("links.json")).jsonObject) {
+            for ((lang, links) in by.jsonObject) {
+                val expected = links.jsonObject.let { Links(it["page"]!!.jsonPrimitive.content, it["photo"]!!.jsonPrimitive.content) }
+                assertEquals(expected, linksFor(id, lang == "en"))
+            }
+        }
     }
 }

@@ -2,23 +2,21 @@
 // local state, geocoding and the language switch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { makeDom } from './dom.mjs';
 import { mount } from '../volta-ui.js';
 
 const START = { lat: 41.157, lon: -8.579 };
 const at = (dy, dx) => [START.lat + dy / 1000, START.lon + dx / 1000];
-const site = (id, dy, dx, photo = 0, state) => [id, ...at(dy, dx), 1, photo, id, ...(state ? [state] : [])];
-const rows = (id, dy, dx, over = {}) => ({ oop: id, lat: at(dy, dx)[0], lon: at(dy, dx)[1], raw: ['Aceita cartao?'], tasks: ['card'], ...over });
+const site = (id, dy, dx, over = {}) => ({ id, lat: at(dy, dx)[0], lon: at(dy, dx)[1], name: id, photo: true, ...over });
+const list = (...places) => ({ v: 1, credit: { name: 'Somebody', url: 'https://example.org/map' }, hints: [{ pt: 'Diz o que viste', en: 'Say what you saw' }], places });
 const wait = () => new Promise((r) => setTimeout(r, 0));
 
 function start({ load, geocode = null, hash = '' } = {}) {
   const dom = makeDom();
   dom.location.hash = hash;
   const volta = mount(dom.root, {
-    load: load || (async () => ({
-      sites: { sites: [site('EDP-PRT-00001', 2, 0)] },
-      confirm: { rows: [] },
-    })),
+    load: load || (async () => list(site('EDP-PRT-00001', 2, 0))),
     geocode,
   });
   const find = (text, at = dom.root) => dom.qa('button, a', at).find((e) => e.textContent.trim() === text);
@@ -62,18 +60,25 @@ test('ui: the form plans a trip, updates the link and keeps the app and marks', 
   assert.match(d.localStorage.getItem('oce.volta'), /"EDP-PRT-00001":"skipped"/);
 });
 
-test('ui: what to tell whoever answers comes with the questions, in the page\'s language', async () => {
-  const hints = { card: { pt: 'Diz o que viste', en: 'Say what you saw' } };
-  const says = async (tasks, lang) => {
-    const d = start({ load: async () => ({ sites: { sites: [] }, confirm: { hints, rows: [rows('EDP-PRT-00001', 2, 0, { tasks })] } }) });
-    await d.input('41.157, -8.579');
-    await d.submit();
-    if (lang) d.volta.setLang(lang);
-    return d.q('.volta-stops').textContent;
-  };
-  assert.match(await says(['model', 'card']), /Diz o que viste/);
-  assert.match(await says(['card'], 'en'), /Say what you saw/);
-  assert.doesNotMatch(await says(['model']), /Diz o que viste/);
+test('ui: shows every name, question, hint and credit of the list as it is, in the page\'s language', async () => {
+  const file = JSON.parse(readFileSync(new URL('./fixtures/missions.json', import.meta.url), 'utf8'));
+  const d = start({ load: async () => file });
+  await d.input('41.157, -8.579');
+  await d.submit();
+  for (const lang of ['pt', 'en']) {
+    d.volta.setLang(lang);
+    const stops = d.qa('.volta-stop').map((e) => e.textContent);
+    assert.equal(stops.length, file.places.length);
+    for (const p of file.places) {
+      const name = p.name[lang] ?? p.name;
+      const card = stops.find((x) => x.includes(`. ${name}`) && (p.asks || []).every((a) => a.text.every((q) => x.includes(q))));
+      assert.ok(card, `${p.id} in ${lang}`);
+      for (const a of p.asks || []) {
+        for (const h of a.hints || []) assert.ok(card.includes(file.hints[h][lang]));
+        if (a.lead) assert.ok(card.includes(file.credit.name));
+      }
+    }
+  }
 });
 
 test('ui: the app selector changes the next-stop links and the whole-trip button', async () => {
@@ -109,37 +114,21 @@ test('ui: the app selector changes the next-stop links and the whole-trip button
   assert.equal(first().textContent, 'Abrir tudo no Google Maps');
 });
 
-test('ui: without the questions the trip says so, and a shared trip does not lose stops', async () => {
-  const noQuestions = async () => ({ sites: { sites: [site('EDP-PRT-00001', 2, 0)] }, confirm: null });
-  const d = start({ load: noQuestions });
-  await d.input('41.157, -8.579');
-  await d.submit();
-  assert.ok(d.q('.volta-stop'));
-  assert.match(d.q('.volta-head').textContent, /As perguntas n\u00e3o chegaram a carregar/);
-  await d.find('Feita').dispatch('click');
-  assert.match(d.localStorage.getItem('oce.volta'), /"EDP-PRT-00001":"blind"/);
-
-  // A shared link with a stop that only exists through the questions.
-  const shared = start({ load: noQuestions, hash: '#v1=foot;EDP-PRT-00001,CNF-1' });
-  await wait();
-  assert.equal(shared.q('form') !== null, true);
-  assert.equal(shared.q('.volta-status').textContent, 'N\u00e3o conseguimos carregar as perguntas. Tenta outra vez daqui a pouco.');
-  assert.equal(shared.q('.volta-stop'), null);
-
-  // Partial without a missing stop: the trip opens with a note.
-  const open = start({ load: noQuestions, hash: '#v1=foot;EDP-PRT-00001' });
-  await wait();
-  assert.ok(open.q('.volta-stop'));
-  assert.match(open.q('.volta-head').textContent, /As perguntas n\u00e3o chegaram a carregar/);
+test('ui: with no list it says so, and asks for it again the next time', async () => {
+  const files = [async () => { throw new Error('down'); }, async () => ({ sites: [] }), async () => list(site('EDP-PRT-00001', 2, 0))];
+  const d = start({ load: () => files.shift()() });
+  for (const last of [false, false, true]) {
+    await d.input('41.157, -8.579');
+    await d.submit();
+    assert.equal(!!d.q('.volta-stop'), last);
+    assert.equal(d.q('.volta-status').textContent, last ? '' : 'N\u00e3o conseguimos carregar os postos. Tenta outra vez daqui a pouco.');
+  }
 });
 
 test('ui: a shared trip restores marks whatever the order, prunes stale ids and switches language', async () => {
   const d = start({
     hash: '#v1=foot;EDP-PRT-00001,EDP-PRT-00002',
-    load: async () => ({
-      sites: { sites: [site('EDP-PRT-00001', 2, 0), site('EDP-PRT-00002', 5, 0)] },
-      confirm: { rows: [] },
-    }),
+    load: async () => list(site('EDP-PRT-00001', 2, 0), site('EDP-PRT-00002', 5, 0)),
   });
   d.localStorage.setItem('oce.volta', JSON.stringify({
     app: 'google', hash: 'v1=foot;EDP-PRT-00002,EDP-PRT-00001', marks: { 'EDP-PRT-00002': 'done', 'GHOST-1': 'done' },

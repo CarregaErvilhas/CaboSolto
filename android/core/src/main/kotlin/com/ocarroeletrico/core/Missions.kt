@@ -3,36 +3,40 @@ package com.ocarroeletrico.core
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.doubleOrNull
-import java.text.Normalizer
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-const val SITES_URL = "https://olhaoposto.ocarroeletrico.com/api/v1/sites"
-const val CONFIRM_URL = "https://postos.ocarroeletrico.com/data/confirmar.json"
+const val MISSIONS_URL = "https://olhaoposto.ocarroeletrico.com/api/v1/missions"
 
-/** An open question about a place. [lead]: it comes from Alexandre Moleiro's uMap, credit it. */
-data class Ask(val id: String, val text: List<String>, val lead: Boolean, val hints: List<Hint> = emptyList())
+/** The shape of the list this reads. */
+private const val VERSION = 1
 
-/** What to tell whoever answers. The text comes with the questions file, never from the app. */
-data class Hint(val pt: String, val en: String)
+/** A text of the list, in both languages: the app never has one of its own. */
+data class Words(val pt: String, val en: String) {
+    fun of(language: String) = if (language == "pt") pt else en
+}
 
-/** A place worth a visit. [maybe]: there may be no charger there. */
+/** Whose note a question is: show the name next to it. */
+data class Credit(val name: String, val url: String)
+
+/** An open question about a place. No [credit]: it comes from OpenStreetMap. */
+data class Ask(val id: String, val text: List<String>, val hints: List<Words> = emptyList(), val credit: Credit? = null)
+
+/** A place worth a visit. [photo]: one is wanted. [maybe]: there may be no charger there. */
 data class Place(
     val id: String,
     val lat: Double,
     val lon: Double,
-    val name: String?,
-    val city: String?,
+    val name: Words,
     val photo: Boolean,
     val maybe: Boolean,
     val asks: List<Ask>,
@@ -45,142 +49,45 @@ fun metresBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Doubl
     return 2 * 6_371_000 * asin(min(1.0, sqrt(h)))
 }
 
-/** Nobody is sent to a charger only for customers, or a private one. */
-private val CLOSED = setOf("customers", "private")
+private fun JsonObject.value(key: String) = requireNotNull(get(key) as? JsonPrimitive) { key }
+private fun JsonObject.text(key: String) = value(key).also { require(it.isString && it.content.isNotEmpty()) { key } }.content
+private fun JsonObject.flag(key: String) = key in this && value(key).boolean
+private fun JsonObject.list(key: String): JsonArray = get(key)?.let { requireNotNull(it as? JsonArray) { key } } ?: JsonArray(emptyList())
 
-private val CODE = Regex("^(?:MOBI-)?[A-Z]{3}-\\d{4,5}$", RegexOption.IGNORE_CASE)
-private val MARKS = Regex("[\\u0300-\\u036f]")
-private val NOT_WORD = Regex("[^a-z0-9]+")
-
-private fun norm(s: String?): String =
-    if (s == null) "" else Normalizer.normalize(s, Normalizer.Form.NFD)
-        .replace(MARKS, "").lowercase().replace(NOT_WORD, " ").trim()
-
-private fun JsonElement?.text(): String? =
-    (this as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.ifEmpty { null }
-
-private fun JsonElement?.number(): Double? =
-    (this as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
-
-/** What `!!x` says in JavaScript. */
-private fun truthy(e: JsonElement?): Boolean = when {
-    e == null || e is JsonNull -> false
-    e !is JsonPrimitive -> true
-    e.isString -> e.content.isNotEmpty()
-    else -> e.booleanOrNull ?: (e.doubleOrNull != 0.0)
+private fun words(e: JsonElement?): Words = when (e) {
+    is JsonObject -> Words(e.text("pt"), e.text("en"))
+    is JsonPrimitive -> e.content.let { require(e.isString && it.isNotEmpty()) { "name" }; Words(it, it) }
+    else -> throw IllegalArgumentException("name")
 }
 
-/** A file without its list is not what it was: better the last good copy than an empty one. */
-private fun listIn(json: JsonElement, name: String): JsonArray =
-    requireNotNull((json as? JsonObject)?.get(name) as? JsonArray) { name }
-
-private fun isPoint(lat: Double?, lon: Double?) =
-    lat != null && lon != null && abs(lat) <= 90 && abs(lon) <= 180
-
 /**
- * The same merge as `missions()` in CaboSolto's volta.js, which stays the reference:
- * ParityTest compares the two. It leaves out only what old shared links need.
+ * olh'o'posto's list, as `readMissions()` in volta.js reads it: every place in it, with its names
+ * and texts as they come. Nothing is left out, joined or renamed here: a new rule goes in that list.
  *
- * Throws when a file has rows and none can be read: the caller may still have a good copy.
+ * Throws when the file is not what this reads: the caller may still have a good copy.
  */
-fun missions(sitesJson: String, confirmJson: String?): List<Place> {
-    class Draft(
-        val id: String, val lat: Double, val lon: Double, var name: String?, var city: String?,
-        val photo: Boolean, val maybe: Boolean, var rank: Int, val asks: MutableList<Ask> = mutableListOf(),
-    )
-
-    val all = mutableListOf<Draft>()
-    val byId = HashMap<String, Draft>()
-    val grid = HashMap<Pair<Int, Int>, MutableList<Draft>>()
-    fun cell(lat: Double, lon: Double) = floor(lat * 1000).toInt() to floor(lon * 1000).toInt()
-    fun put(d: Draft) = d.also {
-        all += it
-        byId[it.id] = it
-        grid.getOrPut(cell(it.lat, it.lon)) { mutableListOf() } += it
+fun readMissions(json: String): List<Place> {
+    val file = requireNotNull(Json.parseToJsonElement(json) as? JsonObject) { "missions" }
+    require(file.value("v").int == VERSION) { "v" }
+    val credit = (file["credit"] as? JsonObject)?.let { Credit(it.text("name"), it.text("url")) }
+    val hints = file.list("hints").map(::words)
+    require("places" in file) { "places" }
+    return file.list("places").map { e ->
+        val p = requireNotNull(e as? JsonObject) { "place" }
+        val lat = p.value("lat").double
+        val lon = p.value("lon").double
+        require(abs(lat) <= 90 && abs(lon) <= 180) { "place" }
+        Place(
+            p.text("id"), lat, lon, words(p["name"]), p.flag("photo"), p.flag("maybe"),
+            p.list("asks").map { a ->
+                val ask = requireNotNull(a as? JsonObject) { "ask" }
+                Ask(
+                    ask.text("id"), ask.list("text").map { (it as JsonPrimitive).content },
+                    ask.list("hints").map { hints[(it as JsonPrimitive).int] }, credit.takeIf { ask.flag("lead") },
+                )
+            },
+        )
     }
-
-    // A question this close to a station is asked there, unless another is nearly as close.
-    fun nearest(lat: Double, lon: Double): Draft? {
-        val (y, x) = cell(lat, lon)
-        val near = (-1..1).flatMap { i -> (-1..1).flatMap { j -> grid[y + i to x + j].orEmpty() } }
-            .map { metresBetween(lat, lon, it.lat, it.lon) to it }
-            .filter { it.first <= 60 }
-            .sortedWith(compareBy({ it.first }, { it.second.id }))
-        return when {
-            near.isEmpty() || near[0].first > 20 -> null
-            near.size > 1 && near[1].first < near[0].first * 2 -> null
-            else -> near[0].second
-        }
-    }
-
-    val confirm = confirmJson?.let(Json::parseToJsonElement)
-    val asked = confirm?.let { listIn(it, "rows") } ?: JsonArray(emptyList())
-    val told = (confirm as? JsonObject)?.get("hints") as? JsonObject
-    fun hintsOf(tasks: JsonElement?) = (tasks as? JsonArray).orEmpty().mapNotNull { k ->
-        val h = k.text()?.let { told?.get(it) } as? JsonObject
-        Hint(h?.get("pt").text() ?: return@mapNotNull null, h?.get("en").text() ?: return@mapNotNull null)
-    }.distinct()
-    val readable = asked.filterIsInstance<JsonObject>()
-        .filter { isPoint(it["lat"].number(), it["lon"].number()) && it["raw"] is JsonArray }
-    require(asked.isEmpty() || readable.isNotEmpty()) { "rows" }
-    val rows = readable.filter { (it["access"] as? JsonPrimitive)?.content !in CLOSED }
-    // Someone has been there and found nothing.
-    fun isEmpty(r: JsonObject) = (r["lead"] as? JsonObject)?.get("found").text() == "empty"
-    val empty = readable.filter(::isEmpty).mapNotNull { it["oop"].text() }.toSet()
-
-    val list = listIn(Json.parseToJsonElement(sitesJson), "sites")
-    var read = 0
-    for (s in list) {
-        if (s !is JsonArray) continue
-        val id = s.getOrNull(0).text() ?: continue
-        val lat = s.getOrNull(1).number()
-        val lon = s.getOrNull(2).number()
-        if (!isPoint(lat, lon)) continue
-        read++
-        val hasPhoto = truthy(s.getOrNull(4))
-        val maybe = s.getOrNull(6).text() == "unconfirmed"
-        if (maybe && id in empty) continue
-        val name = s.getOrNull(5).text()
-        put(Draft(id, lat!!, lon!!, name, null, !hasPhoto, maybe, if (name != null && !CODE.matches(name)) 3 else 0))
-    }
-    require(list.isEmpty() || read > 0) { "sites" }
-
-    for (r in rows) {
-        val oop = r["oop"].text() ?: continue
-        val text = (r["raw"] as JsonArray).mapNotNull { it.text() }
-        if (text.isEmpty() || isEmpty(r)) continue
-        val lat = r["lat"].number()!!
-        val lon = r["lon"].number()!!
-        val lead = r["lead"] as? JsonObject
-        val place = byId[oop] ?: nearest(lat, lon) ?: put(Draft(oop, lat, lon, null, null, false, lead != null, 0))
-
-        if (place.city == null) place.city = r["city"].text()
-        val nCity = norm(place.city)
-        fun notCity(s: String?) = s != null && (nCity.isEmpty() || norm(s) != nCity)
-        if (place.name != null && nCity.isNotEmpty() && norm(place.name) == nCity) {
-            place.name = null
-            place.rank = 0
-        }
-        val rowName = r["name"].text()?.takeIf { !CODE.matches(it) && notCity(it) }
-        val leadPlace = lead?.get("place").text()?.takeIf(::notCity)
-        val address = r["address"].text()
-        val operator = r["op"].text()
-        val (candidate, rank) = when {
-            rowName != null || leadPlace != null -> (rowName ?: leadPlace) to 3
-            address != null && notCity(address) ->
-                (if (place.city != null && !(nCity.isNotEmpty() && " ${norm(address)} ".contains(" $nCity ")))
-                    "$address, ${place.city}" else address) to 2
-            operator != null -> listOfNotNull(operator, place.city).joinToString(", ") to 1
-            else -> null to 0
-        }
-        if (candidate != null && rank > place.rank) {
-            place.name = candidate
-            place.rank = rank
-        }
-        place.asks += Ask(oop, text, lead != null, hintsOf(r["tasks"]))
-    }
-    return all.filter { it.photo || it.asks.isNotEmpty() }
-        .map { Place(it.id, it.lat, it.lon, it.name, it.city, it.photo, it.maybe, it.asks.toList()) }
 }
 
 /** The same addresses as `sendLinks()` in volta.js. */
