@@ -25,7 +25,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.ocarroeletrico.core.AlertEngine
 import com.ocarroeletrico.core.Fix
-import com.ocarroeletrico.core.Place
 import com.ocarroeletrico.core.metresBetween
 import com.ocarroeletrico.core.simulatedDrive
 import kotlinx.coroutines.CoroutineScope
@@ -45,10 +44,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * [nearest]: the closest place the settings ask for, and its distance in metres.
+ * [fix]: where the person is, or the made-up drive.
  * [resting]: stopped for a while, so it only looks now and then.
  */
-data class Trip(val simulated: Boolean, val resting: Boolean = false, val kmh: Int? = null, val nearest: Pair<Place, Double>? = null, val gpsOff: Boolean = false)
+data class Trip(val simulated: Boolean, val resting: Boolean = false, val kmh: Int? = null, val fix: Fix? = null, val gpsOff: Boolean = false)
 
 /**
  * Watches the position while the person wants it to, and never otherwise. Started from the
@@ -123,8 +122,7 @@ class TripService : Service(), LocationListener {
     private fun listen(resting: Boolean) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return finish()
         val manager = getSystemService(LocationManager::class.java)
-        val fused = Build.VERSION.SDK_INT >= 31 && manager.hasProvider(LocationManager.FUSED_PROVIDER)
-        val provider = if (fused) LocationManager.FUSED_PROVIDER else LocationManager.GPS_PROVIDER
+        val provider = if (manager.hasFused()) LocationManager.FUSED_PROVIDER else LocationManager.GPS_PROVIDER
         if (!manager.hasProviderCompat(provider)) return finish()
         if (listening) manager.removeUpdates(this)
         listening = true
@@ -147,13 +145,7 @@ class TripService : Service(), LocationListener {
         val trip = _trip.value ?: return
         // An old position, handed over at the start, says nothing about where the car is now.
         if (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos > MAX_AGE_NS) return
-        val fix = Fix(
-            lat = location.latitude, lon = location.longitude,
-            speed = if (location.hasSpeed()) location.speed.toDouble() else null,
-            bearing = if (location.hasBearing()) location.bearing.toDouble() else null,
-            accuracy = if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0,
-            timeMs = System.currentTimeMillis(),
-        )
+        val fix = location.toFix()
         val still = stillFor(fix)
         val resting = trip.resting
         if (resting && (still == 0L || !always)) listen(resting = false)
@@ -185,7 +177,7 @@ class TripService : Service(), LocationListener {
         if (alert != null) Alerts.show(this, alert)
         _trip.value = trip.copy(
             kmh = fix.speed?.let { (it * 3.6).toInt() } ?: 0,
-            nearest = engine?.nearest(fix.lat, fix.lon, s, NEAREST_M),
+            fix = fix,
             gpsOff = false,
         )
         return alert != null
@@ -282,7 +274,6 @@ class TripService : Service(), LocationListener {
         private const val RESTING_MS = 30_000L
         private const val RETRY_MS = 60_000L
         private const val MAX_RETRY_MS = 30 * 60_000L
-        private const val NEAREST_M = 10_000.0
 
         private val _trip = MutableStateFlow<Trip?>(null)
         /** Null when trip mode is off. */

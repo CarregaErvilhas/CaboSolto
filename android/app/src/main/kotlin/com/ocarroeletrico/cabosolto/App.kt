@@ -10,10 +10,12 @@ class App : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val store by lazy { Store(this) }
     val feed by lazy { Feed(this) }
+    val streets by lazy { StreetMap(this) }
 
     override fun onCreate() {
         super.onCreate()
         Lang.handOver(this)
+        Look.handOver(this)
         Alerts.createChannels(this)
     }
 

@@ -6,8 +6,37 @@
     <string name="trip_off_text">Liga-o antes de arrancar. Desliga-se sozinho ao fim de 45 minutos sem andares.</string>
     <string name="trip_waiting">À espera do GPS…</string>
     <string name="trip_speed">%1$d km/h</string>
-    <string name="trip_next">Mais perto: %1$s, a %2$s</string>
-    <string name="trip_none">Nenhum posto a precisar de ti num raio de 10 km.</string>
+    <string name="map">À tua volta</string>
+    <string name="map_ask">Vê no mapa os postos por caçar aqui perto. Preciso da localização exata, que nunca sai do telemóvel. Para desenhar as ruas, só peço ao nosso servidor o mapa da zona, com cerca de 15 km de lado.</string>
+    <string name="map_show">Mostrar o mapa</string>
+    <plurals name="map_count">
+        <item quantity="one">%1$d posto por caçar num raio de %2$s</item>
+        <item quantity="many">%1$d postos por caçar num raio de %2$s</item>
+        <item quantity="other">%1$d postos por caçar num raio de %2$s</item>
+    </plurals>
+    <string name="map_none">Nenhum posto por caçar num raio de %1$s</string>
+    <string name="map_nearest">Mais perto</string>
+    <string name="map_where">A %1$s, para %2$s</string>
+    <string name="map_tap">Toca num ponto para veres esse posto.</string>
+    <string name="map_next">Posto seguinte</string>
+    <string name="map_previous">Posto anterior</string>
+    <string name="map_radius">Raio</string>
+    <string name="map_streets">Mostrar as ruas</string>
+    <string name="map_streets_help">Descarrega do nosso servidor o mapa da tua zona, com cerca de 15 km de lado. A posição exata fica no telemóvel.</string>
+    <string name="map_streets_failed">Não consegui descarregar as ruas. Volto a tentar daqui a pouco.</string>
+    <string name="map_credit">Estradas e localidades © colaboradores do OpenStreetMap</string>
+    <string name="kilometres">%1$d\u00A0km</string>
+    <string name="north">N</string>
+    <string-array name="compass">
+        <item>norte</item>
+        <item>nordeste</item>
+        <item>leste</item>
+        <item>sudeste</item>
+        <item>sul</item>
+        <item>sudoeste</item>
+        <item>oeste</item>
+        <item>noroeste</item>
+    </string-array>
     <string name="trip_start">Ligar modo viagem</string>
     <string name="trip_stop">Desligar</string>
     <string name="trip_simulated">Viagem simulada</string>
@@ -44,7 +73,7 @@
     <string name="try_help">A viagem simulada passa por um posto verdadeiro a 50 km/h e avisa-te como na estrada.</string>
     <string name="try_now">Aviso agora</string>
     <string name="try_drive">Simular viagem</string>
-    <string name="footer">A tua posição nunca sai do telemóvel. Os postos vêm do olh\'o\'posto e do Postos PT.</string>
+    <string name="footer">A tua posição exata nunca sai do telemóvel. Os postos vêm do olh\'o\'posto e do Postos PT.</string>
     <string name="open_site">Abrir o Cabo Solto</string>
     <string name="version">Versão %1$s</string>
     <string name="channel_alerts">Avisos de postos</string>
@@ -90,6 +119,11 @@
         <item quantity="many">E mais %1$d mesmo ao lado</item>
         <item quantity="other">E mais %1$d mesmo ao lado</item>
     </plurals>
+    <string name="look">Tema</string>
+    <string name="look_system">Sistema</string>
+    <string name="look_light">Claro</string>
+    <string name="look_dark">Escuro</string>
+
     <string name="language">Idioma (Language)</string>
     <string name="language_system">Predefinição do sistema</string>
     <string name="font_licence">Licença da fonte (Nunito)</string>

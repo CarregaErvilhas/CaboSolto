@@ -1,6 +1,8 @@
 package com.ocarroeletrico.cabosolto
 
 import android.content.Context
+import com.ocarroeletrico.core.BASE_MAP_URL
+import com.ocarroeletrico.core.BaseMap
 import com.ocarroeletrico.core.CONFIRM_URL
 import com.ocarroeletrico.core.Place
 import com.ocarroeletrico.core.SITES_URL
@@ -27,6 +29,7 @@ data class Places(val list: List<Place> = emptyList(), val timeMs: Long = 0, val
 class Feed(context: Context) {
     private val dir = File(context.filesDir, "feed").apply { mkdirs() }
     private val lock = Mutex()
+    private val mapLock = Mutex()
     private val _state = MutableStateFlow(Places())
     val state: StateFlow<Places> = _state.asStateFlow()
 
@@ -62,6 +65,28 @@ class Feed(context: Context) {
         }
     }
 
+    /**
+     * The roads and towns for the map, whole like the rest. They hardly change, so once a month
+     * will do. Null when there is no copy yet and no network: the map works without them.
+     */
+    suspend fun baseMap(): BaseMap? = mapLock.withLock {
+        withContext(Dispatchers.IO) {
+            val file = File(dir, "basemap.json")
+            if (System.currentTimeMillis() - file.lastModified() !in 0 until MONTH_MS) try {
+                if (download(BASE_MAP_URL, file)) {
+                    BaseMap.parse(File(dir, "basemap.json.new").readText())
+                    commit(file)
+                }
+                file.setLastModified(System.currentTimeMillis())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The copy on the phone, if there is one, still does.
+            }
+            runCatching { BaseMap.parse(file.readText()) }.getOrNull()
+        }
+    }
+
     private fun parse(sites: File, confirm: File) = missions(sites.readText(), if (confirm.exists()) confirm.readText() else null)
 
     private fun tag(file: File) = File(dir, file.name + ".etag")
@@ -91,5 +116,8 @@ class Feed(context: Context) {
         }
     }
 
-    companion object { const val HOUR_MS = 3_600_000L }
+    companion object {
+        const val HOUR_MS = 3_600_000L
+        private const val MONTH_MS = 30 * 24 * HOUR_MS
+    }
 }
