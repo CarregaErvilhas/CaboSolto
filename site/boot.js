@@ -10,6 +10,8 @@
       return 'auto';
     }
   }
+  // The CSS offers the Android app first to whoever can install it.
+  if (/Android/.test(navigator.userAgent)) document.documentElement.setAttribute('data-os', 'android');
   var selected = readStorage();
   function apply(theme) {
     var r = document.documentElement;
