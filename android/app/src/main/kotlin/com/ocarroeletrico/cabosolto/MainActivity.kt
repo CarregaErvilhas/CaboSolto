@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -47,6 +48,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.RadioButton
@@ -65,6 +67,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,6 +91,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import com.ocarroeletrico.core.Alert
 import com.ocarroeletrico.core.AlertSettings
 import com.ocarroeletrico.core.linksFor
@@ -123,13 +127,16 @@ private fun Home() {
     val given by app.store.given.collectAsStateWithLifecycle()
     val places by app.feed.state.collectAsStateWithLifecycle()
     val trip by TripService.trip.collectAsStateWithLifecycle()
+    val update by app.updates.state.collectAsStateWithLifecycle()
 
     // Permissions change behind the app's back, in Android's settings.
     var checks by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { checks++; onPauseOrDispose { } }
     LaunchedEffect(Unit) { app.scope.launch { app.feed.refresh() } }
+    LaunchedEffect(checks) { app.scope.launch { app.updates.check() } }
     val located = remember(checks) { context.has(Manifest.permission.ACCESS_FINE_LOCATION) }
     val always = remember(checks) { context.has(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
+    val installs = remember(checks) { context.packageManager.canRequestPackageInstalls() }
     val notified = remember(checks) { Alerts.allowed(context) }
     // For "3 minutes ago" to stay true while the screen is open.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -140,6 +147,14 @@ private fun Home() {
                 now = System.currentTimeMillis()
                 delay(20_000)
             }
+        }
+    }
+    // Android's question about installing, once the app is back on the screen.
+    LaunchedEffect(lifecycle, update.confirm) {
+        val confirm = update.confirm ?: return@LaunchedEffect
+        lifecycle.withResumed {
+            context.go(confirm)
+            app.updates.asked()
         }
     }
     var asked by rememberSaveable { mutableStateOf(false) }
@@ -210,13 +225,19 @@ private fun Home() {
     )
 
     val insets = WindowInsets.safeDrawing.asPaddingValues()
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     LazyColumn(
         Modifier.fillMaxSize(),
+        list,
         contentPadding = PaddingValues(16.dp, insets.calculateTopPadding() + 12.dp, 16.dp, insets.calculateBottomPadding() + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         item { Header() }
+        // Not in the middle of a trip: installing closes the app. "Always" comes back by itself.
+        val offer = update.version?.takeIf { trip == null || settings.always }
+        if (offer != null && !update.later) item { UpdateCard(offer, update, installs, { app.scope.launch { app.updates.install() } }) { app.updates.later(true) } }
         item { TripCard(trip, places, onStart = { ready(Then.Trip) }, onStop = { TripService.stop(context) }, onRetry = { app.scope.launch { app.feed.refresh(maxAgeMs = 0) } }) }
         item { RadarCard(trip, places, settings, located, now, onAsk = { ready(Then.Map) }) { app.store.change(it) } }
         item {
@@ -260,6 +281,11 @@ private fun Home() {
                 Text(stringResource(R.string.footer), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton({ licence = true }) { Text(stringResource(R.string.font_licence)) }
                 Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (offer != null && update.later) TextButton({
+                    app.updates.later(false)
+                    app.scope.launch { app.updates.install() }
+                    scope.launch { list.animateScrollToItem(0) }
+                }) { Text(stringResource(R.string.update_to, offer)) }
             }
         }
     }
@@ -318,6 +344,27 @@ private fun TripCard(trip: Trip?, places: Places, onStart: () -> Unit, onStop: (
             places.list.isNotEmpty() -> Text(pluralStringResource(R.plurals.data_count, places.list.size, places.list.size), style = MaterialTheme.typography.bodyMedium, color = muted)
         }
     }
+
+@Composable
+private fun UpdateCard(version: String, update: Update, allowed: Boolean, onInstall: () -> Unit, onLater: () -> Unit) = Box(MaterialTheme.colorScheme.secondaryContainer) {
+    val context = LocalContext.current
+    Text(stringResource(R.string.update_title, version), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    if (update.busy) {
+        Text(stringResource(R.string.update_busy))
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        return@Box
+    }
+    Text(stringResource(R.string.update_text))
+    if (!allowed) Text(stringResource(R.string.update_allow))
+    if (update.failed) Text(stringResource(R.string.update_failed), color = MaterialTheme.colorScheme.error)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onInstall) { Text(stringResource(if (update.failed) R.string.retry else R.string.update_now)) }
+        if (update.failed) TextButton({
+            context.go(Alerts.open("https://cabosolto.ocarroeletrico.com/" + if (Alerts.english(context)) "en/android/" else "android/"))
+        }) { Text(stringResource(R.string.update_site)) }
+        TextButton(onLater) { Text(stringResource(R.string.update_later)) }
+    }
+}
 
 @Composable
 private fun Problem(text: Int, onSettings: () -> Unit) = Box {

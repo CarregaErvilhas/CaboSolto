@@ -6,6 +6,16 @@
     <string name="trip_off_text">Liga-o antes de arrancar. Desliga-se sozinho ao fim de 45 minutos sem andares.</string>
     <string name="trip_waiting">À espera do GPS…</string>
     <string name="trip_speed">%1$d km/h</string>
+    <string name="update_title">Há uma versão nova: %1$s</string>
+    <string name="update_text">As definições e os avisos ficam como estão. A app fecha-se para instalar: depois, volta a abri-la.</string>
+    <string name="update_allow">Primeiro, o Android pede-te que autorizes o Cabo Solto a instalar apps. É só desta vez.</string>
+    <string name="update_now">Atualizar</string>
+    <string name="update_later">Agora não</string>
+    <string name="update_busy">A descarregar. A seguir, o Android pede-te que confirmes.</string>
+    <string name="update_failed">Não consegui instalar a atualização. Tenta novamente ou descarrega-a do site.</string>
+    <string name="update_site">Abrir o site</string>
+    <string name="update_to">Atualizar para a versão %1$s</string>
+    <string name="update_open">Toca para abrires a app e atualizares.</string>
     <string name="map">À tua volta</string>
     <string name="map_ask">Vê no mapa os postos por caçar aqui perto. Preciso da localização exata, que nunca sai do telemóvel. Para desenhar as ruas, só peço ao nosso servidor o mapa da zona, com cerca de 15 km de lado.</string>
     <string name="map_show">Mostrar o mapa</string>
@@ -78,6 +88,7 @@
     <string name="version">Versão %1$s</string>
     <string name="channel_alerts">Avisos de postos</string>
     <string name="channel_trip">Modo viagem</string>
+    <string name="channel_updates">Versões novas</string>
     <string name="alert_ahead">À frente, a %1$s (cerca de %2$s)</string>
     <string name="alert_near">Mesmo aqui, a %1$s</string>
     <string name="seconds">%1$d s</string>

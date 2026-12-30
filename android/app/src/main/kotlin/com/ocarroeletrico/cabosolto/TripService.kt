@@ -116,6 +116,13 @@ class TripService : Service(), LocationListener {
                 wait = RETRY_MS
             }
             app.feed.refresh(maxAgeMs = 6 * Feed.HOUR_MS)
+            if (always) {
+                app.updates.check()
+                app.updates.toAnnounce()?.let {
+                    Alerts.announce(this, it)
+                    app.updates.announced(it)
+                }
+            }
         }
     }
 
