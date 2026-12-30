@@ -81,9 +81,14 @@ fun readMissions(json: String): List<Place> {
             p.text("id"), lat, lon, words(p["name"]), p.flag("photo"), p.flag("maybe"),
             p.list("asks").map { a ->
                 val ask = requireNotNull(a as? JsonObject) { "ask" }
+                val text = ask.list("text").map { q ->
+                    (q as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() }?.content ?: throw IllegalArgumentException("text")
+                }
+                require(text.isNotEmpty()) { "text" }
                 Ask(
-                    ask.text("id"), ask.list("text").map { (it as JsonPrimitive).content },
-                    ask.list("hints").map { hints[(it as JsonPrimitive).int] }, credit.takeIf { ask.flag("lead") },
+                    ask.text("id"), text,
+                    ask.list("hints").map { requireNotNull((it as? JsonPrimitive)?.let { i -> hints.getOrNull(i.int) }) { "hint" } },
+                    if (ask.flag("lead")) requireNotNull(credit) { "credit" } else null,
                 )
             },
         )

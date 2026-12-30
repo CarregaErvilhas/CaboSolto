@@ -44,13 +44,19 @@ const isPoint = (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lon) &
 export function readMissions(file) {
   if (!file || file.v !== VERSION || !Array.isArray(file.places)) throw new TypeError('missions');
   const { credit, hints = [] } = file;
+  const must = (ok, what) => { if (!ok) throw new TypeError(`missions: ${what}`); };
+  const said = (x) => typeof x === 'string' && x !== '';
+  const both = (x) => said(x) || (!!x && said(x.pt) && said(x.en));
   return file.places.map((p) => {
-    if (!isPoint(p) || typeof p.id !== 'string' || !textIn(p.name, 'pt')) throw new TypeError('missions: place');
+    must(isPoint(p) && said(p.id) && both(p.name), 'place');
     return {
       id: p.id, lat: p.lat, lon: p.lon, name: p.name, photo: !!p.photo, maybe: !!p.maybe,
-      asks: (p.asks || []).map((a) => ({
-        id: a.id, text: a.text, hints: (a.hints || []).map((i) => hints[i]), credit: a.lead ? credit : null,
-      })),
+      asks: (p.asks || []).map((a) => {
+        const told = (a.hints || []).map((i) => hints[i]);
+        must(said(a.id) && Array.isArray(a.text) && a.text.length > 0 && a.text.every(said) && told.every(both), 'ask');
+        must(!a.lead || (credit && said(credit.name) && said(credit.url)), 'credit');
+        return { id: a.id, text: a.text, hints: told, credit: a.lead ? credit : null };
+      }),
     };
   });
 }

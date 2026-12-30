@@ -44,11 +44,15 @@ class MissionsTest {
     @Test fun `another version, or something else, is refused, and an empty list is not`() {
         fun file(place: String, v: String = "1") = """{"v":$v,"hints":[],"places":[$place]}"""
         val good = """{"id":"A","lat":38.7,"lon":-9.1,"name":"X"}"""
+        fun asking(more: String) = good.dropLast(1) + ""","asks":[{"id":"A"$more}]}"""
         assertEquals(1, readMissions(file(good)).size)
+        assertEquals(listOf("?"), readMissions(file(asking(""","text":["?"]""")))[0].asks[0].text)
         assertEquals(0, readMissions(file("")).size)
         val bad = listOf(
             "[]", "{}", """{"v":1}""", """{"sites":[]}""", """{"v":1,"places":{}}""", file(good, "2"), file("1"),
             file(good.replace("38.7", "null")), file(good.replace("38.7", "99")), file(good.replace("\"X\"", "\"\"")), file(good.replace("\"A\"", "7")),
+            file(good.replace("\"X\"", "{\"pt\":\"X\"}")), file(asking("")), file(asking(""","text":[]""")), file(asking(""","text":["?"],"hints":[0]""")),
+            file(asking(""","text":["?"],"lead":true""")),
         )
         for (json in bad) assertThrows(json, IllegalArgumentException::class.java) { readMissions(json) }
     }
