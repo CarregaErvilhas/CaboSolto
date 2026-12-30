@@ -40,6 +40,7 @@ export const LIMITS = { minutes: [15, 480], km: [1, 300], stops: 24 };
 // What a stop is worth against the time it costs.
 const WORTH = { photo: 3, ask: 2 };
 const MAX_CANDIDATES = 400;
+const CLOSED = new Set(['customers', 'private']);
 
 const rad = (d) => (d * Math.PI) / 180;
 export function kmBetween(a, b) {
@@ -86,12 +87,16 @@ export function missions(sites, confirm) {
     return near[0][1];
   };
   const asked = (confirm && confirm.rows) || [];
-  const rows = asked.filter((r) => isPoint(r) && Array.isArray(r.raw));
-  if (asked.length && !rows.length) throw new TypeError('rows');
+  const readable = asked.filter((r) => isPoint(r) && Array.isArray(r.raw));
+  if (asked.length && !readable.length) throw new TypeError('rows');
+  // Nobody is sent to a charger they can't walk up to: a hotel's or a shop's,
+  // for its customers only, or a private one. olh'o'posto leaves them out of
+  // the sites; the questions say it themselves.
+  const rows = readable.filter((r) => !CLOSED.has(r.access));
   // Someone has been there and found nothing: no question, and no photo to take
   // unless it turned out to be a station.
   const isEmpty = (r) => !!r.lead && r.lead.found === 'empty';
-  const empty = new Set(rows.filter(isEmpty).map((r) => r.oop));
+  const empty = new Set(readable.filter(isEmpty).map((r) => r.oop));
   const list = (sites && sites.sites) || [];
   let read = 0;
   const sitePlaces = new Set();

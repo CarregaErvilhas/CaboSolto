@@ -50,6 +50,22 @@ test('missions: a question only moves to a nearby place when it is clearly the s
   ]);
 });
 
+test('missions: nobody is sent to a charger only for customers, or a private one', () => {
+  const sites = { sites: [site('HUB-w1', 0, 0)] };
+  const rows = [
+    row('EDP-PRT-00001', 10, 0, { access: 'customers' }),
+    row('EDP-PRT-00002', 20, 0, { access: 'private' }),
+    row('HUB-w1', 0, 0, { access: 'customers' }), // its question goes, the station's own photo is for the sites to say
+    row('EDP-PRT-00004', 30, 0),
+  ];
+  assert.deepEqual(missions(sites, { rows }).map((p) => [p.id, p.photo, p.asks.length]), [['HUB-w1', true, 0], ['EDP-PRT-00004', false, 1]]);
+  // Found empty still counts: no photo to take there.
+  const gone = row('CNF-1', 0, 0, { access: 'private', lead: { found: 'empty' } });
+  assert.deepEqual(missions({ sites: [site('CNF-1', 0, 0, 0, 'unconfirmed')] }, { rows: [gone] }), []);
+  // A file with only those is a good file.
+  assert.deepEqual(missions(null, { rows: rows.slice(0, 2) }), []);
+});
+
 test('missions: a place found empty is not visited again, unless it is a station', () => {
   const rows = ['CNF-1', 'EDP-PRT-00001'].map((id, i) => row(id, 10 * i, 0, { lead: { found: 'empty' } }));
   const list = missions({ sites: [site('CNF-1', 0, 0, 0, 'unconfirmed'), site('EDP-PRT-00001', 10, 0)] }, { rows });
