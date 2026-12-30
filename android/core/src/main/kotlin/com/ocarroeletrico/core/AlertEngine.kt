@@ -69,9 +69,9 @@ class AlertEngine(places: List<Place>, alerted: Map<String, Long> = emptyMap()) 
         )
     }
 
-    /** The closest place the settings ask for, up to [maxMetres] away. */
-    fun nearest(lat: Double, lon: Double, s: AlertSettings, maxMetres: Double): Pair<Place, Double>? =
-        within(lat, lon, maxMetres).filter { wanted(it.first, s) }.minByOrNull { it.second }
+    /** The places the settings ask for, up to [maxMetres] away, and how far each is: the closest first. */
+    fun around(lat: Double, lon: Double, s: AlertSettings, maxMetres: Double): List<Pair<Place, Double>> =
+        within(lat, lon, maxMetres).filter { wanted(it.first, s) }.sortedBy { it.second }
 
     private fun wanted(p: Place, s: AlertSettings) =
         (s.maybes || !p.maybe) && ((s.photos && p.photo) || (s.questions && p.asks.isNotEmpty()))
@@ -109,21 +109,21 @@ class AlertEngine(places: List<Place>, alerted: Map<String, Long> = emptyMap()) 
         const val NEAR_M = 150.0
         private const val MAX_REACH_M = 8_000.0
         private const val MAX_ACCURACY_M = 100.0
-        private const val SAME_SPOT_M = 100.0
+        const val SAME_SPOT_M = 100.0
         private const val TOO_LATE_S = 5
-        private const val METRES_PER_DEGREE = 111_195.0
     }
 }
+
+internal const val METRES_PER_DEGREE = 111_195.0
 
 /** A made-up drive that passes by [target], one fix per second, to try the app at home. */
 fun simulatedDrive(target: Place, leadSeconds: Int, kmh: Double = 50.0): List<Fix> {
     val speed = kmh / 3.6
-    val metres = 111_195.0
     return (-(leadSeconds + 8)..6).map { t ->
         // Due north, passing 15 m west of the place.
         Fix(
-            lat = target.lat + t * speed / metres,
-            lon = target.lon - 15 / (metres * cos(Math.toRadians(target.lat))),
+            lat = target.lat + t * speed / METRES_PER_DEGREE,
+            lon = target.lon - 15 / (METRES_PER_DEGREE * cos(Math.toRadians(target.lat))),
             speed = speed, bearing = 0.0, accuracy = 5.0,
             timeMs = (t + leadSeconds + 8) * 1000L,
         )
