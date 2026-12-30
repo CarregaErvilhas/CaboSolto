@@ -11,7 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** What the person chose. [always]: trip mode stays on, and comes back after a restart. [mapKm]: how far the map shows. [streets]: fetch them, close up. */
-data class Settings(val alerts: AlertSettings = AlertSettings(), val car: Boolean = true, val always: Boolean = false, val mapKm: Int = 5, val streets: Boolean = false)
+data class Settings(val alerts: AlertSettings = AlertSettings(), val car: Boolean = true, val always: Boolean = false, val mapKm: Int = 5, val streets: Boolean = true)
 
 /** An alert as it was given, kept for when the person stops. */
 data class Given(
@@ -77,7 +77,7 @@ class Store(context: Context) {
             car = prefs.getBoolean("car", true),
             always = prefs.getBoolean("always", false),
             mapKm = prefs.getInt("mapKm", 5),
-            streets = prefs.getBoolean("streets", false),
+            streets = prefs.getBoolean("streets", true),
         )
     }
 

@@ -89,7 +89,7 @@ private class Scene(val fix: Fix, val metres: Double, val places: List<Pair<Plac
 
 /**
  * The chargers around the person, over the main roads and towns, which come whole. Close up,
- * whoever asks for them gets the streets too, and only [Block]s are ever asked for.
+ * the streets too, unless turned off: only whole blocks of the map are ever asked for.
  */
 @Composable
 fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean, now: Long, onAsk: () -> Unit, change: ((Settings) -> Settings) -> Unit) = Section(R.string.map) {

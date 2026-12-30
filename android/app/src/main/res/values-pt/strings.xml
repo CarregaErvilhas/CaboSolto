@@ -7,7 +7,7 @@
     <string name="trip_waiting">À espera do GPS…</string>
     <string name="trip_speed">%1$d km/h</string>
     <string name="map">À tua volta</string>
-    <string name="map_ask">Vê no mapa os postos por caçar aqui perto. Preciso da localização exata, que nunca sai do telemóvel.</string>
+    <string name="map_ask">Vê no mapa os postos por caçar aqui perto. Preciso da localização exata, que nunca sai do telemóvel. Para desenhar as ruas, só peço ao nosso servidor o mapa da zona, com cerca de 15 km de lado.</string>
     <string name="map_show">Mostrar o mapa</string>
     <plurals name="map_count">
         <item quantity="one">%1$d posto por caçar num raio de %2$s</item>
@@ -71,7 +71,7 @@
     <string name="try_help">A viagem simulada passa por um posto verdadeiro a 50 km/h e avisa-te como na estrada.</string>
     <string name="try_now">Aviso agora</string>
     <string name="try_drive">Simular viagem</string>
-    <string name="footer">A tua posição nunca sai do telemóvel. Os postos vêm do olh\'o\'posto e do Postos PT.</string>
+    <string name="footer">A tua posição exata nunca sai do telemóvel. Os postos vêm do olh\'o\'posto e do Postos PT.</string>
     <string name="open_site">Abrir o Cabo Solto</string>
     <string name="version">Versão %1$s</string>
     <string name="channel_alerts">Avisos de postos</string>
