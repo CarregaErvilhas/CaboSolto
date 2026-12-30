@@ -67,13 +67,14 @@ test('ui: shows every name, question, hint and credit of the list as it is, in t
   await d.submit();
   for (const lang of ['pt', 'en']) {
     d.volta.setLang(lang);
-    const stops = d.qa('.volta-stop').map((e) => e.textContent);
+    const stops = d.qa('.volta-stop');
     assert.equal(stops.length, file.places.length);
     for (const p of file.places) {
       const name = p.name[lang] ?? p.name;
-      const card = stops.find((x) => x.includes(`. ${name}`) && (p.asks || []).every((a) => a.text.every((q) => x.includes(q))));
+      const card = stops.find((e, i) => e.querySelector('h3').textContent === `${i + 1}. ${name}`)?.textContent;
       assert.ok(card, `${p.id} in ${lang}`);
       for (const a of p.asks || []) {
+        for (const q of a.text) assert.ok(card.includes(q));
         for (const h of a.hints || []) assert.ok(card.includes(file.hints[h][lang]));
         if (a.lead) assert.ok(card.includes(file.credit.name));
       }

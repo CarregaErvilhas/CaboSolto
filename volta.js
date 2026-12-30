@@ -47,6 +47,7 @@ export function readMissions(file) {
   const must = (ok, what) => { if (!ok) throw new TypeError(`missions: ${what}`); };
   const said = (x) => typeof x === 'string' && x !== '';
   const both = (x) => said(x) || (!!x && said(x.pt) && said(x.en));
+  must(Array.isArray(hints) && hints.every(both), 'hints');
   return file.places.map((p) => {
     must(isPoint(p) && said(p.id) && both(p.name), 'place');
     return {

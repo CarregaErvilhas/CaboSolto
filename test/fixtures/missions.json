@@ -1,7 +1,7 @@
 {
   "v": 1,
   "generatedAt": "2000-01-01T00:00:00.000Z",
-  "credit": { "name": "Alexandre Moleiro", "url": "https://example.org/map" },
+  "credit": { "name": "Somebody", "url": "https://example.org/map" },
   "hints": [{ "pt": "Diz o que viste", "en": "Say what you saw" }, { "pt": "Outra ajuda", "en": "Another hint" }],
   "places": [
     { "id": "HUB-w1", "lat": 41.157, "lon": -8.579, "name": "AVR-00064", "photo": true, "city": "Porto", "access": "customers",

@@ -40,6 +40,7 @@ test('readMissions: another version, or something else, is refused', () => {
   const good = site('EDP-PRT-00001', 0, 0);
   for (const bad of [null, {}, { sites: [] }, { ...file(good), v: 2 }, { v: 1 }, file(null), file({ ...good, lat: null }), file({ ...good, name: '' }), file({ ...good, name: { pt: 'Posto' } }), file({ ...good, id: 7 }),
     file({ ...good, asks: [{ id: 'A' }] }), file({ ...good, asks: [ask('A', { text: [] })] }), file({ ...good, asks: [ask('A', { hints: [9] })] }),
+    { ...file(good), hints: [{ pt: 'Diz' }] }, { ...file(good), hints: {} },
     { ...file({ ...good, asks: [ask('A', { lead: true })] }), credit: undefined }]) {
     assert.throws(() => readMissions(bad), TypeError);
   }
