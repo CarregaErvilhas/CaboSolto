@@ -64,6 +64,8 @@ import com.ocarroeletrico.core.metresBetween
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
+import kotlin.math.cos
+import kotlin.math.sin
 
 val RADII_KM = listOf(1, 2, 5, 10, 20, 50)
 private const val STALE_MS = 2 * 60_000L
@@ -188,23 +190,28 @@ private fun Radar(scene: Scene, shown: String?, description: String, onChoose: (
                         }
                     }
                 }
-                val rings = listOf(0.5, 1.0).map { it to measurer.measure(distance(context, scene.metres * it), type.labelMedium) }
-                val top = measurer.measure(north, type.titleMedium)
-                val taken = mutableListOf(Rect(Offset((side - top.size.width) / 2f, 4.dp.toPx()), Size(top.size.width.toFloat(), top.size.height.toFloat())))
-                val labels = rings.map { (part, text) ->
-                    // Just inside the ring, down from the middle.
-                    val o = Offset((side - text.size.width) / 2f, side / 2 + (side / 2 * part).toFloat() - text.size.height - 4.dp.toPx())
-                    taken += Rect(o, Size(text.size.width.toFloat(), text.size.height.toFloat()))
-                    text to o
+                val taken = marks.mapTo(mutableListOf()) { Rect(it.at, it.radius.toPx() + 2.dp.toPx()) }
+                // Each distance goes on its ring, wherever around it no charger is.
+                val signs = (listOf(1.0 to north) + listOf(0.5, 1.0).map { it to distance(context, scene.metres * it) }).mapNotNull { (part, words) ->
+                    val text = measurer.measure(words, if (words == north) type.titleMedium else type.labelMedium)
+                    val half = Offset(text.size.width / 2f, text.size.height / 2f)
+                    val away = side / 2 * part.toFloat() - half.getDistance() - 2.dp.toPx()
+                    val spots = (if (words == north) listOf(0) else listOf(180, 160, 200, 140, 220, 120, 240, 100, 260, 60, 300, 30, 330)).map {
+                        val turn = Math.toRadians(it.toDouble())
+                        Rect(Offset(side / 2 + (sin(turn) * away).toFloat(), side / 2 - (cos(turn) * away).toFloat()) - half, Size(half.x * 2, half.y * 2))
+                    }
+                    val box = spots.firstOrNull { s -> taken.none { it.overlaps(s) } } ?: if (part == 1.0) spots.first() else return@mapNotNull null
+                    taken += box
+                    text to box.topLeft
                 }
-                val towns = towns(scene, side, measurer, type.labelMedium, taken)
+                val towns = towns(scene, side, measurer, type.labelMedium, 30.dp.toPx(), taken)
                 onDrawBehind {
                     roads.forEach { (rank, path) ->
                         drawPath(path, colours.outline.copy(alpha = if (rank == 0) 0.6f else 0.35f), style = Stroke((if (rank == 0) 2.5.dp else 1.5.dp).toPx()))
                     }
                     for (i in 1..4) drawCircle(colours.primary.copy(alpha = if (i % 2 == 0) 0.45f else 0.2f), side / 2 * i / 4 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
-                    drawText(top, colours.primary, taken[0].topLeft)
-                    (towns + labels).forEach { (text, o) -> drawText(text, colours.onSurfaceVariant, o) }
+                    (towns + signs.drop(1)).forEach { (text, o) -> drawText(text, colours.onSurfaceVariant, o) }
+                    drawText(signs[0].first, colours.primary, signs[0].second)
                 }
             },
     ) {
@@ -255,16 +262,19 @@ private fun Scene.at(lat: Double, lon: Double, side: Float): Offset {
 }
 
 /** The names that fit without covering one another, the biggest places first. */
-private fun towns(scene: Scene, side: Float, measurer: TextMeasurer, style: TextStyle, taken: MutableList<Rect>): List<Pair<TextLayoutResult, Offset>> = buildList {
+private fun towns(scene: Scene, side: Float, measurer: TextMeasurer, style: TextStyle, gap: Float, taken: MutableList<Rect>): List<Pair<TextLayoutResult, Offset>> = buildList {
     val middle = Offset(side / 2, side / 2)
     // Nothing over the person.
     taken += Rect(middle, side / 20)
     for (t in scene.map?.towns.orEmpty().take(60)) {
-        if (size == 8) break
+        if (this.size == 8) break
         val text = measurer.measure(t.name, style)
-        val box = Rect(scene.at(t.lat, t.lon, side) - Offset(text.size.width / 2f, text.size.height / 2f), Size(text.size.width.toFloat(), text.size.height.toFloat()))
-        val inside = listOf(box.topLeft, box.topRight, box.bottomLeft, box.bottomRight).all { (it - middle).getDistance() < side / 2 }
-        if (!inside || taken.any { it.overlaps(box) }) continue
+        val o = scene.at(t.lat, t.lon, side)
+        val size = Size(text.size.width.toFloat(), text.size.height.toFloat())
+        // On the spot, or else just below or above whatever covers it.
+        val box = listOf(0f, 1f, -1f).map { Rect(o + Offset(-size.width / 2, -size.height / 2 + it * gap), size) }.firstOrNull { box ->
+            listOf(box.topLeft, box.topRight, box.bottomLeft, box.bottomRight).all { (it - middle).getDistance() < side / 2 } && taken.none { it.overlaps(box) }
+        } ?: continue
         taken += box
         add(text to box.topLeft)
     }
