@@ -19,4 +19,22 @@ class MissionsTest {
         for (none in listOf("0", "0.0", "0e0", "false", "null", "\"\"")) assertEquals(none, 1, missions(sites(none), null).size)
         for (some in listOf("1", "2.0", "true")) assertEquals(some, 0, missions(sites(some), null).size)
     }
+
+    private fun row(oop: String, lat: Int, more: String = "") = """{"oop":"$oop","lat":$lat,"lon":0,"raw":["x"]$more}"""
+
+    // The same cases as in test/volta.test.mjs.
+    @Test fun `nobody is sent to a charger only for customers, or a private one`() {
+        val closed = listOf(
+            row("EDP-PRT-00001", 10, ""","access":"customers""""),
+            row("EDP-PRT-00002", 20, ""","access":"private""""),
+            row("HUB-w1", 0, ""","access":"customers""""), // its question goes, its photo stays
+        )
+        val list = missions("""{"sites":[["HUB-w1",0,0,1,0]]}""", """{"rows":[${(closed + row("EDP-PRT-00004", 30)).joinToString()}]}""")
+        assertEquals(listOf(Triple("HUB-w1", true, 0), Triple("EDP-PRT-00004", false, 1)), list.map { Triple(it.id, it.photo, it.asks.size) })
+        // Found empty still counts: no photo to take there.
+        val gone = row("CNF-1", 0, ""","access":"private","lead":{"found":"empty"}""")
+        assertEquals(0, missions("""{"sites":[["CNF-1",0,0,1,0,null,"unconfirmed"]]}""", """{"rows":[$gone]}""").size)
+        // A file with only those is a good file.
+        assertEquals(0, missions("""{"sites":[]}""", """{"rows":[${closed[0]}]}""").size)
+    }
 }

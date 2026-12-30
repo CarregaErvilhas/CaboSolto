@@ -42,6 +42,9 @@ fun metresBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Doubl
     return 2 * 6_371_000 * asin(min(1.0, sqrt(h)))
 }
 
+/** Nobody is sent to a charger only for customers, or a private one. */
+private val CLOSED = setOf("customers", "private")
+
 private val CODE = Regex("^(?:MOBI-)?[A-Z]{3}-\\d{4,5}$", RegexOption.IGNORE_CASE)
 private val MARKS = Regex("[\\u0300-\\u036f]")
 private val NOT_WORD = Regex("[^a-z0-9]+")
@@ -108,12 +111,13 @@ fun missions(sitesJson: String, confirmJson: String?): List<Place> {
     }
 
     val asked = confirmJson?.let { listIn(it, "rows") } ?: JsonArray(emptyList())
-    val rows = asked.filterIsInstance<JsonObject>()
+    val readable = asked.filterIsInstance<JsonObject>()
         .filter { isPoint(it["lat"].number(), it["lon"].number()) && it["raw"] is JsonArray }
-    require(asked.isEmpty() || rows.isNotEmpty()) { "rows" }
+    require(asked.isEmpty() || readable.isNotEmpty()) { "rows" }
+    val rows = readable.filter { (it["access"] as? JsonPrimitive)?.content !in CLOSED }
     // Someone has been there and found nothing.
     fun isEmpty(r: JsonObject) = (r["lead"] as? JsonObject)?.get("found").text() == "empty"
-    val empty = rows.filter(::isEmpty).mapNotNull { it["oop"].text() }.toSet()
+    val empty = readable.filter(::isEmpty).mapNotNull { it["oop"].text() }.toSet()
 
     val list = listIn(sitesJson, "sites")
     var read = 0
