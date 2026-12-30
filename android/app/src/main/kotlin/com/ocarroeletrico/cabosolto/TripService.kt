@@ -33,12 +33,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -92,13 +94,30 @@ class TripService : Service(), LocationListener {
     }
 
     private fun begin() {
-        scope.launch { app.feed.refresh() }
+        scope.launch { keepFresh() }
         scope.launch {
-            app.feed.state.distinctUntilChangedBy { it.list }.collect {
-                if (it.list.isNotEmpty()) engine = AlertEngine(it.list, engine?.alerted() ?: app.store.alerted)
+            app.feed.state.filter { it.timeMs > 0 }.distinctUntilChangedBy { it.list }.collect {
+                engine = AlertEngine(it.list, engine?.alerted() ?: app.store.alerted)
             }
         }
         listen(resting = false)
+    }
+
+    // "Always" can run for days, and may start with no network. The files are read less often
+    // than in the open app, to go easy on mobile data.
+    private suspend fun keepFresh() {
+        app.feed.refresh()
+        var wait = RETRY_MS
+        while (true) {
+            if (app.feed.state.value.failed) {
+                delay(wait)
+                wait = (wait * 2).coerceAtMost(MAX_RETRY_MS)
+            } else {
+                delay(MAX_RETRY_MS)
+                wait = RETRY_MS
+            }
+            app.feed.refresh(maxAgeMs = 6 * Feed.HOUR_MS)
+        }
     }
 
     private fun listen(resting: Boolean) {
@@ -125,6 +144,7 @@ class TripService : Service(), LocationListener {
         if (Build.VERSION.SDK_INT >= 31) hasProvider(name) else allProviders.contains(name)
 
     override fun onLocationChanged(location: Location) {
+        val trip = _trip.value ?: return
         // An old position, handed over at the start, says nothing about where the car is now.
         if (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos > MAX_AGE_NS) return
         val fix = Fix(
@@ -135,11 +155,10 @@ class TripService : Service(), LocationListener {
             timeMs = System.currentTimeMillis(),
         )
         val still = stillFor(fix)
-        if (always) {
-            val resting = _trip.value?.resting == true
-            if (resting && (still == 0L || (fix.speed ?: 0.0) >= AlertEngine.MOVING_MPS)) listen(resting = false)
-            else if (!resting && still > REST_AFTER_MS) listen(resting = true)
-        } else if (still > IDLE_MS) {
+        val resting = trip.resting
+        if (resting && (still == 0L || !always)) listen(resting = false)
+        else if (!resting && always && still > REST_AFTER_MS) listen(resting = true)
+        if (!always && still > IDLE_MS) {
             NotificationManagerCompat.from(this).takeIf { Alerts.allowed(this) }?.let { m ->
                 try {
                     m.notify(IDLE_ID, base().setContentTitle(words.getString(R.string.trip_idle_stop)).setAutoCancel(true).build())
@@ -159,10 +178,11 @@ class TripService : Service(), LocationListener {
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
 
     private fun onFix(fix: Fix, engine: AlertEngine?): Boolean {
+        val trip = _trip.value ?: return false
         val s = app.store.settings.value.alerts
-        val alert = engine?.evaluate(fix, s)
+        // An alert that can't be shown must not count: it would keep the place quiet afterwards.
+        val alert = if (Alerts.allowed(this)) engine?.evaluate(fix, s) else null
         if (alert != null) Alerts.show(this, alert)
-        val trip = _trip.value ?: return alert != null
         _trip.value = trip.copy(
             kmh = fix.speed?.let { (it * 3.6).toInt() } ?: 0,
             nearest = engine?.nearest(fix.lat, fix.lon, s, NEAREST_M),
@@ -174,7 +194,8 @@ class TripService : Service(), LocationListener {
     // How long in the same place. A coarse position wanders, so it has to move further to count.
     private fun stillFor(fix: Fix): Long {
         val from = stillSince
-        if (from == null || metresBetween(from.lat, from.lon, fix.lat, fix.lon) > 200 + fix.accuracy) {
+        val moving = (fix.speed ?: 0.0) >= AlertEngine.MOVING_MPS
+        if (from == null || moving || metresBetween(from.lat, from.lon, fix.lat, fix.lon) > 200 + fix.accuracy) {
             stillSince = fix
             return 0
         }
@@ -199,7 +220,7 @@ class TripService : Service(), LocationListener {
     private suspend fun simulate() {
         app.scope.launch { app.feed.refresh() }
         val s = app.store.settings.value.alerts
-        val places = app.feed.state.first { it.list.isNotEmpty() || it.failed }.list
+        val places = app.feed.state.first { it.timeMs > 0 || it.failed }.list
         val target = places.filter { (s.photos && it.photo || s.questions && it.asks.isNotEmpty()) && (s.maybes || !it.maybe) }.randomOrNull()
             ?: return finish()
         // An engine of its own: a rehearsal doesn't use up real alerts.
@@ -229,11 +250,20 @@ class TripService : Service(), LocationListener {
     private fun finish() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
+        // Destroying the service takes a moment: nothing may alert in the meantime.
+        quiet()
         _trip.value = null
     }
 
-    override fun onDestroy() {
+    private fun quiet() {
         if (listening) getSystemService(LocationManager::class.java).removeUpdates(this)
+        listening = false
+        stillSince = null
+        scope.coroutineContext.cancelChildren()
+    }
+
+    override fun onDestroy() {
+        quiet()
         scope.cancel()
         _trip.value = null
         super.onDestroy()
@@ -250,6 +280,8 @@ class TripService : Service(), LocationListener {
         private const val IDLE_MS = 45 * 60_000L
         private const val REST_AFTER_MS = 5 * 60_000L
         private const val RESTING_MS = 30_000L
+        private const val RETRY_MS = 60_000L
+        private const val MAX_RETRY_MS = 30 * 60_000L
         private const val NEAREST_M = 10_000.0
 
         private val _trip = MutableStateFlow<Trip?>(null)

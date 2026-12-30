@@ -8,7 +8,7 @@
 
     <string name="trip_off">Trip mode is off</string>
     <string name="trip_on">Trip mode is on</string>
-    <string name="trip_off_text">Turn it on before you set off. It stays on until you turn it off.</string>
+    <string name="trip_off_text">Turn it on before you set off. It turns itself off after 45 minutes without moving.</string>
     <string name="trip_waiting">Finding your location…</string>
     <string name="trip_resting">Parked. Alerts start again when you do.</string>
     <string name="trip_speed">%1$d km/h</string>
@@ -103,4 +103,6 @@
     <string name="reply">Got it</string>
     <string name="mark_seen">Mark as read</string>
     <string name="no_app">You don\'t have an app that can open this.</string>
+    <string name="font_licence">Font licence (Nunito)</string>
+    <string name="close">Close</string>
 </resources>

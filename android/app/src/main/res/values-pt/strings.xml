@@ -3,7 +3,7 @@
     <string name="intro">Eu aviso. Tu paras quando der jeito.</string>
     <string name="trip_off">Modo viagem desligado</string>
     <string name="trip_on">Modo viagem ligado</string>
-    <string name="trip_off_text">Liga-o antes de arrancar. Fica ligado até o desligares.</string>
+    <string name="trip_off_text">Liga-o antes de arrancar. Desliga-se sozinho ao fim de 45 minutos sem andares.</string>
     <string name="trip_waiting">À espera do GPS…</string>
     <string name="trip_speed">%1$d km/h</string>
     <string name="trip_next">Mais perto: %1$s, a %2$s</string>
@@ -92,4 +92,6 @@
     </plurals>
     <string name="language">Idioma (Language)</string>
     <string name="language_system">Predefinição do sistema</string>
+    <string name="font_licence">Licença da fonte (Nunito)</string>
+    <string name="close">Fechar</string>
 </resources>

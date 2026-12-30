@@ -30,21 +30,22 @@ class Feed(context: Context) {
     private val _state = MutableStateFlow(Places())
     val state: StateFlow<Places> = _state.asStateFlow()
 
-    suspend fun refresh(force: Boolean = false) = lock.withLock {
+    /** Downloads what is older than [maxAgeMs]. After a failure, [state] says so. */
+    suspend fun refresh(maxAgeMs: Long = HOUR_MS) = lock.withLock {
         withContext(Dispatchers.IO) {
             val sites = File(dir, "sites.json")
             val confirm = File(dir, "confirm.json")
-            if (_state.value.list.isEmpty() && sites.exists()) {
+            if (_state.value.timeMs == 0L && sites.exists()) {
                 runCatching { parse(sites, confirm) }.onSuccess { _state.value = Places(it, sites.lastModified()) }
             }
             val now = _state.value
-            if (!force && now.list.isNotEmpty() && System.currentTimeMillis() - now.timeMs in 0 until FRESH_MS) return@withContext
+            if (now.timeMs > 0 && System.currentTimeMillis() - now.timeMs in 0 until maxAgeMs) return@withContext
             _state.value = now.copy(loading = true, failed = false)
             try {
                 val newSites = download(SITES_URL, sites)
                 val newConfirm = download(CONFIRM_URL, confirm)
                 // Read before it replaces the good copy.
-                val list = if (newSites || newConfirm || now.list.isEmpty()) {
+                val list = if (newSites || newConfirm || now.timeMs == 0L) {
                     parse(File(dir, if (newSites) "sites.json.new" else "sites.json"), File(dir, if (newConfirm) "confirm.json.new" else "confirm.json"))
                 } else now.list
                 if (newSites) commit(sites)
@@ -90,5 +91,5 @@ class Feed(context: Context) {
         }
     }
 
-    private companion object { const val FRESH_MS = 3_600_000L }
+    companion object { const val HOUR_MS = 3_600_000L }
 }

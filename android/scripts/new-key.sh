@@ -22,17 +22,18 @@ if [ -e "$folder" ]; then
   exit 1
 fi
 
-secrets=$(gh secret list -R "$repo" -e "$environment" 2> /dev/null || true)
-if grep -q '^ANDROID_KEYSTORE[[:space:]]' <<< "$secrets"; then
-  echo "GitHub already has the app's key. With another one, nobody could update: stopping here." >&2
-  exit 1
-fi
 # Only the tags of the app's releases may use the environment.
 gh api -X PUT "repos/$repo/environments/$environment" --input - > /dev/null <<'JSON'
 {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 JSON
+# If GitHub can't say whether there is a key, set -e stops here: never replace one by mistake.
+secrets=$(gh secret list -R "$repo" -e "$environment")
+if grep -q '^ANDROID_KEYSTORE[[:space:]]' <<< "$secrets"; then
+  echo "GitHub already has the app's key. With another one, nobody could update: stopping here." >&2
+  exit 1
+fi
 policies="repos/$repo/environments/$environment/deployment-branch-policies"
-allowed=$(gh api "$policies" --jq '.branch_policies[].name')
+allowed=$(gh api "$policies" --jq '.branch_policies[] | select(.type == "tag") | .name')
 if ! grep -qxF 'android-v*' <<< "$allowed"; then
   gh api -X POST "$policies" -f name='android-v*' -f type=tag > /dev/null
 fi

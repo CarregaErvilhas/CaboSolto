@@ -70,6 +70,17 @@ class AlertEngineTest {
         assertNull(e.evaluate(fix(38.7, -9.1, 0.0, null, 5), s))
     }
 
+    @Test fun `two alerts at the same spot still count as two after a restart`() {
+        val ask = place("Q", 38.7, -9.1, photo = false, asks = 1)
+        val photo = place("P", 38.7 + 10 * m, -9.1)
+        val places = listOf(ask, photo, place("X", 39.0, -9.0))
+        val e = AlertEngine(places)
+        val two = s.copy(maxPerHour = 2)
+        assertNotNull(e.evaluate(fix(38.7, -9.1, 0.0, null, 1), two.copy(photos = false)))
+        assertNotNull(e.evaluate(fix(38.7, -9.1, 0.0, null, 2), two))
+        assertNull(AlertEngine(places, e.alerted()).evaluate(fix(39.0, -9.0, 0.0, null, 3), two))
+    }
+
     @Test fun `filters and bad fixes`() {
         val here = fix(38.7, -9.1, 0.0, null)
         fun alerts(p: Place, s: AlertSettings, f: Fix = here) = AlertEngine(listOf(p)).evaluate(f, s) != null

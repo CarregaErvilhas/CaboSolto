@@ -3,9 +3,10 @@ package com.ocarroeletrico.core
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import java.text.Normalizer
 import kotlin.math.abs
@@ -55,6 +56,18 @@ private fun JsonElement?.text(): String? =
 private fun JsonElement?.number(): Double? =
     (this as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
 
+/** What `!!x` says in JavaScript. */
+private fun truthy(e: JsonElement?): Boolean = when {
+    e == null || e is JsonNull -> false
+    e !is JsonPrimitive -> true
+    e.isString -> e.content.isNotEmpty()
+    else -> e.booleanOrNull ?: (e.doubleOrNull != 0.0)
+}
+
+/** A file without its list is not what it was: better the last good copy than an empty one. */
+private fun listIn(json: String, name: String): JsonArray =
+    requireNotNull((Json.parseToJsonElement(json) as? JsonObject)?.get(name) as? JsonArray) { name }
+
 private fun isPoint(lat: Double?, lon: Double?) =
     lat != null && lon != null && abs(lat) <= 90 && abs(lon) <= 180
 
@@ -94,8 +107,7 @@ fun missions(sitesJson: String, confirmJson: String?): List<Place> {
         }
     }
 
-    val asked = (confirmJson?.let { Json.parseToJsonElement(it) } as? JsonObject)?.get("rows") as? JsonArray
-        ?: JsonArray(emptyList())
+    val asked = confirmJson?.let { listIn(it, "rows") } ?: JsonArray(emptyList())
     val rows = asked.filterIsInstance<JsonObject>()
         .filter { isPoint(it["lat"].number(), it["lon"].number()) && it["raw"] is JsonArray }
     require(asked.isEmpty() || rows.isNotEmpty()) { "rows" }
@@ -103,8 +115,7 @@ fun missions(sitesJson: String, confirmJson: String?): List<Place> {
     fun isEmpty(r: JsonObject) = (r["lead"] as? JsonObject)?.get("found").text() == "empty"
     val empty = rows.filter(::isEmpty).mapNotNull { it["oop"].text() }.toSet()
 
-    val list = (Json.parseToJsonElement(sitesJson) as? JsonObject)?.get("sites") as? JsonArray
-        ?: JsonArray(emptyList())
+    val list = listIn(sitesJson, "sites")
     var read = 0
     for (s in list) {
         if (s !is JsonArray) continue
@@ -113,8 +124,7 @@ fun missions(sitesJson: String, confirmJson: String?): List<Place> {
         val lon = s.getOrNull(2).number()
         if (!isPoint(lat, lon)) continue
         read++
-        val hasPhoto = (s.getOrNull(4) as? JsonPrimitive)?.contentOrNull
-            .let { it != null && it != "0" && it != "false" && it != "" }
+        val hasPhoto = truthy(s.getOrNull(4))
         val maybe = s.getOrNull(6).text() == "unconfirmed"
         if (maybe && id in empty) continue
         val name = s.getOrNull(5).text()

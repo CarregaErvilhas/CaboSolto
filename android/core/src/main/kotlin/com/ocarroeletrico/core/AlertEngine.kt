@@ -57,7 +57,8 @@ class AlertEngine(places: List<Place>, alerted: Map<String, Long> = emptyMap()) 
 
         // A hub has several stations side by side: one alert for all of them.
         val same = within(hit.first.lat, hit.first.lon, SAME_SPOT_M).map { it.first }.filter { wanted(it, s) }
-        same.forEach { last[it.id] = fix.timeMs }
+        // The ones still waiting keep their time: the hourly limit is counted from these.
+        same.filter { !cooling(it, fix.timeMs, s) }.forEach { last[it.id] = fix.timeMs }
         last[hit.first.id] = fix.timeMs
         recent += fix.timeMs
         return Alert(

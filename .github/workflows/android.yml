@@ -34,7 +34,12 @@ jobs:
         run: scripts/check-wrapper.sh
       # Reads the live files. When they are down the comparison is skipped, not failed.
       - name: What volta.js makes of the current data
-        run: node scripts/parity.mjs ../volta.js || echo "::warning::No data to compare with volta.js, ParityTest is skipped"
+        run: |
+          node scripts/parity.mjs ../volta.js || {
+            code=$?
+            [ "$code" -eq 75 ] || exit "$code"
+            echo "::warning::The data could not be downloaded: ParityTest is skipped"
+          }
       - run: ./gradlew --no-daemon :core:test :app:lintPrototipo :app:assemblePrototipo
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

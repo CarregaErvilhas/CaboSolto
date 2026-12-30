@@ -9,7 +9,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
-import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
@@ -37,10 +36,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -57,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -76,11 +80,15 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.ocarroeletrico.core.Alert
 import com.ocarroeletrico.core.AlertSettings
 import com.ocarroeletrico.core.linksFor
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -120,6 +128,17 @@ private fun Home() {
     val located = remember(checks) { context.has(Manifest.permission.ACCESS_FINE_LOCATION) }
     val always = remember(checks) { context.has(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
     val notified = remember(checks) { Alerts.allowed(context) }
+    // For "3 minutes ago" to stay true while the screen is open.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(20_000)
+            }
+        }
+    }
     var asked by rememberSaveable { mutableStateOf(false) }
 
     var refused by rememberSaveable { mutableStateOf(false) }
@@ -174,6 +193,18 @@ private fun Home() {
     }
 
     val appSettings = { context.go(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
+    var licence by rememberSaveable { mutableStateOf(false) }
+    if (licence) AlertDialog(
+        onDismissRequest = { licence = false },
+        confirmButton = { TextButton({ licence = false }) { Text(stringResource(R.string.close)) } },
+        title = { Text(stringResource(R.string.font_licence)) },
+        text = {
+            val resources = LocalResources.current
+            val text = remember { resources.openRawResource(R.raw.ofl_nunito).bufferedReader().use { it.readText() } }
+            Text(text, Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
+        },
+    )
+
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -182,7 +213,7 @@ private fun Home() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         item { Header() }
-        item { TripCard(trip, places, onStart = { ready(Then.Trip) }, onStop = { TripService.stop(context) }, onRetry = { app.scope.launch { app.feed.refresh(force = true) } }) }
+        item { TripCard(trip, places, onStart = { ready(Then.Trip) }, onStop = { TripService.stop(context) }, onRetry = { app.scope.launch { app.feed.refresh(maxAgeMs = 0) } }) }
         item {
             Box {
                 Toggle(R.string.always, settings.always) { on -> if (on) ready(Then.Always) else app.store.change { it.copy(always = false) } }
@@ -194,9 +225,9 @@ private fun Home() {
             }
         }
         if (asked && !located) item { Problem(R.string.need_location, appSettings) }
-        if (asked && !notified) item { Problem(R.string.need_notifications, appSettings) }
+        if ((asked || trip != null || settings.always) && !notified) item { Problem(R.string.need_notifications, appSettings) }
         item { Recent(given) { app.store.clearGiven() } }
-        items(given, key = { it.id + it.timeMs }) { GivenCard(it) }
+        items(given, key = { it.id + it.timeMs }) { GivenCard(it, now) }
         item { SettingsCard(settings) { app.store.change(it) } }
         item {
             Section(R.string.how) {
@@ -221,6 +252,7 @@ private fun Home() {
             Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 TextButton({ context.go(Alerts.open("https://cabosolto.ocarroeletrico.com/" + if (Alerts.english(context)) "en/" else "")) }) { Text(stringResource(R.string.open_site)) }
                 Text(stringResource(R.string.footer), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton({ licence = true }) { Text(stringResource(R.string.font_licence)) }
                 Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -278,7 +310,7 @@ private fun TripCard(trip: Trip?, places: Places, onStart: () -> Unit, onStop: (
             places.failed -> {
                 Text(
                     if (places.list.isEmpty()) stringResource(R.string.data_error)
-                    else stringResource(R.string.data_stale, DateUtils.formatDateTime(context, places.timeMs, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)),
+                    else stringResource(R.string.data_stale, date(context, places.timeMs)),
                     color = MaterialTheme.colorScheme.error)
                 TextButton(onRetry) { Text(stringResource(R.string.retry)) }
             }
@@ -302,15 +334,13 @@ private fun Recent(given: List<Given>, onClear: () -> Unit) = Column(Modifier.wi
 }
 
 @Composable
-private fun GivenCard(g: Given) = Box {
+private fun GivenCard(g: Given, now: Long) = Box {
     val context = LocalContext.current
     val links = remember(g.id) { linksFor(g.id, Alerts.english(context)) }
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { context.go(Alerts.open(links.page)) }) {
         Text(g.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         Text(g.text)
-        Text(
-            if (System.currentTimeMillis() - g.timeMs < DateUtils.MINUTE_IN_MILLIS) stringResource(R.string.just_now) else DateUtils.getRelativeTimeSpanString(g.timeMs).toString(),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(ago(context, g.timeMs, now), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (g.photo) Button({ context.go(Alerts.open(links.photo)) }) { Text(stringResource(R.string.send_photo)) }

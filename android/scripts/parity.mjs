@@ -11,7 +11,11 @@ const [sites, confirm] = await Promise.all([SITES_URL, CONFIRM_URL].map(async (u
   const r = await fetch(u);
   if (!r.ok) throw new Error(`${u}: ${r.status}`);
   return r.text();
-}));
+})).catch((e) => {
+  // Its own exit code: the files being down says nothing about the app.
+  console.error(e);
+  process.exit(75);
+});
 writeFileSync(new URL('sites.json', dir), sites);
 writeFileSync(new URL('confirm.json', dir), confirm);
 const lines = missions(JSON.parse(sites), JSON.parse(confirm)).map((p) => [
@@ -19,5 +23,5 @@ const lines = missions(JSON.parse(sites), JSON.parse(confirm)).map((p) => [
   p.asks.map((a) => `${a.id}:${a.text.length}:${a.lead}`).join(','),
   sendLinks(p, 'pt').page, sendLinks(p, 'en').photo,
 ].join('\t'));
-writeFileSync(new URL('expected.txt', dir), lines.join('\n') + '\n');
+writeFileSync(new URL('expected.txt', dir), lines.map((l) => `${l}\n`).join(''));
 console.log(`${lines.length} places`);
