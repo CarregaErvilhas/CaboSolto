@@ -27,8 +27,10 @@ import com.ocarroeletrico.core.linksFor
 object Alerts {
     const val CHANNEL_ALERTS = "alerts"
     const val CHANNEL_TRIP = "trip"
+    private const val CHANNEL_UPDATES = "updates"
     private const val EXTRA_TAG = "tag"
     private const val ALERT_ID = 2
+    private const val UPDATE_ID = 4
 
     fun createChannels(base: Context) {
         val context = Lang.wrap(base)
@@ -43,6 +45,7 @@ object Alerts {
             NotificationChannel(CHANNEL_TRIP, context.getString(R.string.channel_trip), NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)
             },
+            NotificationChannel(CHANNEL_UPDATES, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_LOW),
         ))
     }
 
@@ -122,6 +125,30 @@ object Alerts {
 
     private fun activity(context: Context, intent: Intent) = PendingIntent.getActivity(
         context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    /** For who keeps "always" on and hardly opens the app. Not a message, so it stays out of the car's screen. False when it can't be shown. */
+    fun announce(base: Context, version: String): Boolean {
+        val context = Lang.wrap(base)
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled() || manager.getNotificationChannel(CHANNEL_UPDATES)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        return try {
+            manager.notify(UPDATE_ID, NotificationCompat.Builder(context, CHANNEL_UPDATES)
+                .setSmallIcon(R.drawable.ic_bolt)
+                .setColor(context.getColor(R.color.accent))
+                .setContentTitle(context.getString(R.string.update_title, version))
+                .setContentText(context.getString(R.string.update_open))
+                .setGroup("update")
+                .setAutoCancel(true)
+                .setContentIntent(activity(context, Intent(context, MainActivity::class.java)))
+                .build())
+            true
+        } catch (_: SecurityException) {
+            false // Notifications were turned off in the meantime.
+        }
+    }
+
+    /** The person has answered, so the notification has nothing left to say. */
+    fun hush(context: Context) = NotificationManagerCompat.from(context).cancel(UPDATE_ID)
 
     fun cancel(context: Context, intent: Intent) {
         intent.getStringExtra(EXTRA_TAG)?.let { NotificationManagerCompat.from(context).cancel(it, ALERT_ID) }

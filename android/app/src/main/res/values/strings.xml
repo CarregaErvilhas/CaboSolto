@@ -17,6 +17,17 @@
     <string name="trip_simulated">Test drive</string>
     <string name="trip_idle_stop">Trip mode turned off: you hadn\'t moved for 45 minutes.</string>
 
+    <string name="update_title">Version %1$s is out</string>
+    <string name="update_text">Your settings and alerts stay as they are. The app closes while it installs, so open it again afterwards.</string>
+    <string name="update_allow">Android will first ask you to let Cabo Solto install apps. You only need to do that once.</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Not now</string>
+    <string name="update_busy">Downloading. Android will then ask you to confirm.</string>
+    <string name="update_failed">The update didn\'t install. Try again, or get it from the website.</string>
+    <string name="update_site">Go to the website</string>
+    <string name="update_to">Update to version %1$s</string>
+    <string name="update_open">Tap to open the app and update.</string>
+
     <string name="map">Around you</string>
     <string name="map_ask">See which chargers nearby need a photo or an answer. The map uses your precise location, which never leaves your phone. To draw the streets, it only asks our server for a map of your area, about 15 km across.</string>
     <string name="map_show">Show the map</string>
@@ -117,6 +128,7 @@
 
     <string name="channel_alerts">Charger alerts</string>
     <string name="channel_trip">Trip mode</string>
+    <string name="channel_updates">New versions</string>
     <string name="alert_ahead">%1$s ahead, about %2$s</string>
     <string name="alert_near">Just %1$s away</string>
     <string name="seconds">%1$d s</string>

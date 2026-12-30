@@ -9,7 +9,7 @@ A silent alert when an EV charging location ahead of you needs a photo or an ans
 | Path | What |
 | --- | --- |
 | `core/` | Plain Kotlin, no Android. `Missions.kt` is the same merge as `missions()` in `../volta.js`, which stays the reference; `AlertEngine.kt` decides when to alert; `simulatedDrive()` makes a test trip; `BaseMap.kt` (roads and towns) and `Streets.kt` (streets, from a PMTiles file) are what the map is drawn on |
-| `app/` | The app: `TripService` (location while trip mode is on), `Alerts` (notifications), `Feed` (the two public files), `Store` (what is kept on the phone), `MainActivity` (the screen), `RadarCard` (the map), `Here` (the position while the map is on screen), `StreetMap` (downloads and keeps the streets) |
+| `app/` | The app: `TripService` (location while trip mode is on), `Alerts` (notifications), `Feed` (the two public files), `Store` (what is kept on the phone), `MainActivity` (the screen), `RadarCard` (the map), `Here` (the position while the map is on screen), `StreetMap` (downloads and keeps the streets), `Updates` (finds and installs new versions) |
 | `scripts/parity.mjs` | Writes what `volta.js` makes of the current data, for `ParityTest` |
 
 ## Decisions
@@ -23,6 +23,7 @@ A silent alert when an EV charging location ahead of you needs a photo or an ans
 - **Language: Android's setting and the app's are one.** From Android 13 the app's own choice writes the per-app language of the system, so both always agree; before that the app keeps it. English is the fallback for phones in any other language.
 - **Theme: the phone's, light or dark.** `Look` tells Android 12 and later, as Google advises, and applies the choice itself before that. The colours are Material 3's roles in the tones it asks for, not the wallpaper's: on the map each colour means something.
 - **The map is drawn off the main thread, into an image.** A city has thousands of streets: drawing them in the way of taps froze the app.
+- **The app offers its own updates.** There is no store to do it. About once a day it asks GitHub for the address of the latest release, and says so when that is newer. It only downloads after a yes, straight into Android's installer, which asks again and refuses a file signed with another key. With "always" on, one silent notification per version tells who never opens the app. Only the `release` build does this: over `prototipo` it would install a second app.
 - **Texts are written in each language, not translated.** Words the system also uses follow Android's own British English and European Portuguese ("Allow all the time", "Permitir sempre"), from the `strings.xml` files of AOSP.
 - **Android Auto shows the alert as a message.** Outside the Play Store, Android Auto accepts message notifications (with "unknown sources" on in its developer options) but no apps built with the Android for Cars App Library. Messages must offer a reply and "mark as read": both just mean "seen".
 
