@@ -287,6 +287,28 @@ main {
   border-radius: 0 10px 10px 0;
 }
 
+/* The Android app: a card on the home page, only for phones that can install it, and its page */
+.app-card { display: none; }
+[data-os="android"] .app-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+  margin-bottom: 1.35rem;
+  padding: 1rem 1.15rem;
+  background: var(--accent-soft);
+  border-radius: 16px;
+}
+.app-card p { flex: 1 1 14rem; margin: 0; line-height: 1.4; }
+.app-card strong { display: block; }
+/* There, the page of the app has the button for the site's own icon. */
+[data-os="android"] .foot-nav [data-install-open] { display: none; }
+.info-section ol { margin: 0; padding-inline-start: 1.3rem; }
+.info-section .app-get { margin-top: .5rem; }
+.app-needs { color: var(--muted); font-size: .92rem; }
+.app-shots { min-width: 0; display: flex; gap: .85rem; margin: .5rem 0; }
+.app-shots img { flex: 1 1 0; min-width: 0; max-width: 19rem; height: auto; border: 1px solid var(--line); border-radius: 18px; }
+
 /* Group page */
 .g-hero {
   display: flex;
