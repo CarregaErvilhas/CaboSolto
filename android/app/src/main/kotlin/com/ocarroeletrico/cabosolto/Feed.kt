@@ -30,7 +30,7 @@ class Feed(context: Context) {
     private val _state = MutableStateFlow(Places())
     val state: StateFlow<Places> = _state.asStateFlow()
 
-    /** Downloads what is older than [maxAgeMs]. After a failure, [state] says so. */
+    /** Downloads what is older than [maxAgeMs], or anything after a failure, which [state] shows. */
     suspend fun refresh(maxAgeMs: Long = HOUR_MS) = lock.withLock {
         withContext(Dispatchers.IO) {
             val sites = File(dir, "sites.json")
@@ -39,7 +39,7 @@ class Feed(context: Context) {
                 runCatching { parse(sites, confirm) }.onSuccess { _state.value = Places(it, sites.lastModified()) }
             }
             val now = _state.value
-            if (now.timeMs > 0 && System.currentTimeMillis() - now.timeMs in 0 until maxAgeMs) return@withContext
+            if (!now.failed && now.timeMs > 0 && System.currentTimeMillis() - now.timeMs in 0 until maxAgeMs) return@withContext
             _state.value = now.copy(loading = true, failed = false)
             try {
                 val newSites = download(SITES_URL, sites)
