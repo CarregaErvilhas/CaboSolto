@@ -52,7 +52,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -65,7 +67,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.ocarroeletrico.core.AlertEngine
 import com.ocarroeletrico.core.BaseMap
 import com.ocarroeletrico.core.Centre
@@ -88,9 +93,23 @@ import kotlin.math.sin
 val RADII_KM = listOf(1, 2, 5, 10, 20, 50)
 private const val STALE_MS = 2 * 60_000L
 private const val RETRY_MS = 30_000L
+private const val MAX_RETRY_MS = 10 * 60_000L
 
 // Further than this, "the nearest one" is no use to anybody.
 private const val FAR_M = 300_000.0
+
+/** Tries again in a while, and then less and less often, but only while the app is on screen. */
+private suspend fun Lifecycle.untilDone(attempt: suspend () -> Boolean) {
+    var done = false
+    repeatOnLifecycle(Lifecycle.State.STARTED) {
+        var wait = RETRY_MS
+        while (!done) {
+            done = attempt()
+            if (!done) delay(wait)
+            wait = (wait * 2).coerceAtMost(MAX_RETRY_MS)
+        }
+    }
+}
 
 /** What the radar shows: worked out off the main thread, then only drawn. */
 private class Scene(val fix: Fix, val metres: Double, val places: List<Pair<Place, Double>>, val nearest: Pair<Place, Double>?, val map: BaseMap?, val streets: List<Streets>) {
@@ -116,9 +135,10 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
     var last by remember { mutableStateOf<Fix?>(null) }
     val current = if (trip != null) trip.fix else own.fix
     if (current != null && trip?.simulated != true) last = current
-    val fix = current ?: last?.takeIf { now - it.timeMs < STALE_MS }
+    val fix = (current ?: last)?.takeIf { now - it.timeMs < STALE_MS }
 
-    val base by produceState<BaseMap?>(null) { value = context.app.feed.baseMap() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val base by produceState<BaseMap?>(null) { lifecycle.untilDone { context.app.feed.baseMap().also { value = it } != null } }
     val engine = remember(places.list) { AlertEngine(places.list) }
     val metres = settings.mapKm * 1000.0
     val close = metres <= STREETS_M
@@ -126,15 +146,14 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
         if (fix != null && close && settings.streets) Streets.tiles(fix.lat, fix.lon, metres) else emptySet()
     }
     val around by produceState<Around?>(null, tiles) {
-        // Again in a while, for whoever comes out of a tunnel.
-        do { value = context.app.streets.around(tiles) } while (value?.missing == true && delay(RETRY_MS) == Unit)
+        lifecycle.untilDone { context.app.streets.around(tiles).also { value = it }.missing.not() }
     }
-    val scene by produceState<Scene?>(null, fix, metres, engine, settings.alerts, base, around) {
+    val scene by produceState<Scene?>(null, fix, metres, engine, settings.alerts, base, around, settings.streets) {
         value = fix?.let {
             withContext(Dispatchers.Default) {
                 val found = engine.around(it.lat, it.lon, settings.alerts, metres)
                 val nearest = found.firstOrNull() ?: engine.around(it.lat, it.lon, settings.alerts, FAR_M).firstOrNull()
-                Scene(it, metres, found, nearest, base?.around(it.lat, it.lon, metres), if (close) around?.streets.orEmpty() else emptyList())
+                Scene(it, metres, found, nearest, base?.around(it.lat, it.lon, metres), if (close && settings.streets) around?.streets.orEmpty() else emptyList())
             }
         }
     }
@@ -149,7 +168,14 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
             val count = if (places.list.isEmpty()) stringResource(if (places.failed) R.string.data_error else R.string.data_loading)
             else if (s.places.isEmpty()) stringResource(R.string.map_none, radius)
             else pluralStringResource(R.plurals.map_count, s.places.size, s.places.size, radius)
-            Radar(s, shown?.first?.id, count) { chosen = it }
+            // For who can't tap a dot: one charger after another, from the nearest.
+            fun step(by: Int): Boolean {
+                if (s.places.isEmpty()) return false
+                chosen = s.places[(s.places.indexOfFirst { it.first.id == shown?.first?.id } + by).mod(s.places.size)].first.id
+                return true
+            }
+            val steps = listOf(stringResource(R.string.map_next) to 1, stringResource(R.string.map_previous) to -1).map { (label, by) -> CustomAccessibilityAction(label) { step(by) } }
+            Radar(s, shown?.first?.id, count, steps) { chosen = it }
             Text(count, style = MaterialTheme.typography.titleMedium)
             if (shown != null) Shown(s, shown, isNearest = shown.first.id == s.nearest?.first?.id)
             if (s.places.size > 1) Text(stringResource(R.string.map_tap), style = MaterialTheme.typography.bodySmall, color = muted)
@@ -206,7 +232,7 @@ private class Picture(val scene: Scene, val marks: List<Mark>, val image: ImageB
 
 /** North is up. The person is in the middle, and the outer ring is the radius. */
 @Composable
-private fun Radar(scene: Scene, shown: String?, description: String, onChoose: (String?) -> Unit) {
+private fun Radar(scene: Scene, shown: String?, description: String, steps: List<CustomAccessibilityAction>, onChoose: (String?) -> Unit) {
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
     val colours = MaterialTheme.colorScheme
@@ -226,7 +252,7 @@ private fun Radar(scene: Scene, shown: String?, description: String, onChoose: (
     }
     Canvas(
         Modifier.fillMaxWidth().onSizeChanged { side = it.width }.aspectRatio(1f).clip(CircleShape).background(ground.land)
-            .semantics { contentDescription = description }
+            .semantics { contentDescription = description; customActions = steps }
             .pointerInput(Unit) {
                 detectTapGestures { tap ->
                     val mark = picture?.marks.orEmpty().minByOrNull { (it.at - tap).getDistance() }?.takeIf { (it.at - tap).getDistance() <= 24.dp.toPx() }

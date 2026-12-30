@@ -28,6 +28,8 @@
     <string name="map_nearest">Nearest</string>
     <string name="map_where">%1$s %2$s</string>
     <string name="map_tap">Tap a dot to see that charger.</string>
+    <string name="map_next">Next charger</string>
+    <string name="map_previous">Previous charger</string>
     <string name="map_radius">Radius</string>
     <string name="map_streets">Show streets</string>
     <string name="map_streets_help">Downloads a map of your area, about 15 km across, from our own server. Your exact position stays on your phone.</string>

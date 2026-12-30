@@ -7,6 +7,7 @@ import com.ocarroeletrico.core.Streets
 import com.ocarroeletrico.core.Tile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -32,9 +33,11 @@ class StreetMap(context: Context) {
             var missing = false
             val now = tiles.filterKeys { it in wanted }.toMutableMap()
             for ((block, some) in (wanted - now.keys).groupBy { it.block }) try {
+                // The map may have moved on during the last one.
+                ensureActive()
                 val all = block(block)
                 // One that the file does not have is all sea, or Spain.
-                for (t in some) now[t] = all[t]?.let { Streets.parse(t, it) } ?: Streets(emptyList(), emptyList())
+                for (t in some) now[t] = all[t]?.let { parse(t, it) } ?: Streets(emptyList(), emptyList())
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -45,8 +48,18 @@ class StreetMap(context: Context) {
         }
     }
 
+    /** A tile that can't be read takes its block out of the cache, to be fetched anew. */
+    private fun parse(tile: Tile, bytes: ByteArray) = try {
+        Streets.parse(tile, bytes)
+    } catch (e: Exception) {
+        file(tile.block).delete()
+        throw e
+    }
+
+    private fun file(block: Block) = File(dir, "${block.x}-${block.y}")
+
     private fun block(block: Block): Map<Tile, ByteArray> {
-        val file = File(dir, "${block.x}-${block.y}")
+        val file = file(block)
         val old = runCatching { Streets.unpack(file.readBytes()) }.getOrNull()
         if (old != null && System.currentTimeMillis() - file.lastModified() in 0 until MAX_AGE_MS) return old
         return try {
@@ -58,7 +71,8 @@ class StreetMap(context: Context) {
             new.writeBytes(bytes)
             new.renameTo(file)
             Streets.unpack(bytes)
-        } catch (e: IOException) {
+        } catch (e: Exception) {
+            // Whatever went wrong, streets change little.
             old ?: throw e
         }
     }
