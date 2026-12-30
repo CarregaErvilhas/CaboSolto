@@ -308,6 +308,9 @@ test('missions: what to tell whoever answers comes with the file, once per quest
   const rows = [row('EDP-PRT-00001', 0, 0, { tasks: ['model', 'card', 'qr'] }), row('EDP-PRT-00002', 5, 0, { tasks: ['model', 'odd'] }), row('EDP-PRT-00003', 10, 0, { tasks: undefined })];
   const got = missions({ sites: [] }, { rows, hints: { card: pay, qr: { ...pay }, odd: { pt: 'so' } } });
   assert.deepEqual(got.map((p) => p.asks[0].hints), [[pay], [], []]);
+  // Trimmed, and two with the same Portuguese but another English are two.
+  const two = missions({ sites: [] }, { rows: [rows[0]], hints: { card: { pt: ' Diz\n', en: 'Say ' }, qr: { pt: 'Diz', en: 'Tell' } } });
+  assert.deepEqual(two[0].asks[0].hints, [pay, { pt: 'Diz', en: 'Tell' }]);
   for (const hints of [undefined, [1]]) assert.ok(missions({ sites: [] }, { rows, hints }).every((p) => !p.asks[0].hints.length));
   const start = { lat: rows[0].lat, lon: rows[0].lon };
   const trip = plan(got, { start, mode: 'car', minutes: 240 });

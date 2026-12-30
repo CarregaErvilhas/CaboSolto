@@ -89,10 +89,12 @@ export function missions(sites, confirm) {
   };
   const asked = (confirm && confirm.rows) || [];
   const told = (confirm && confirm.hints) || {};
+  // Each text once, trimmed: the same as Missions.kt.
   const hintsOf = (tasks) => [...new Map(tasks
     .map((k) => (Object.hasOwn(told, k) ? told[k] : null))
-    .filter((h) => h && textOf(h.pt) && textOf(h.en))
-    .map((h) => [h.pt, { pt: h.pt, en: h.en }])).values()];
+    .map((h) => h && { pt: textOf(h.pt), en: textOf(h.en) })
+    .filter((h) => h && h.pt && h.en)
+    .map((h) => [JSON.stringify([h.pt, h.en]), h])).values()];
   const readable = asked.filter((r) => isPoint(r) && Array.isArray(r.raw));
   if (asked.length && !readable.length) throw new TypeError('rows');
   // Nobody is sent to a charger they can't walk up to: a hotel's or a shop's,

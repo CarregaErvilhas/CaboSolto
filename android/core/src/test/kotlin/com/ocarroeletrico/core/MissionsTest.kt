@@ -35,6 +35,11 @@ class MissionsTest {
             listOf(listOf(Hint("Diz", "Say")), emptyList(), emptyList()),
             read(""","hints":{"card":$pay,"qr":$pay,"odd":{"pt":"so"}}"""),
         )
+        // Trimmed, and two with the same Portuguese but another English are two.
+        assertEquals(
+            listOf(Hint("Diz", "Say"), Hint("Diz", "Tell")),
+            read(""","hints":{"card":{"pt":" Diz\n","en":"Say "},"qr":{"pt":"Diz","en":"Tell"}}""")[0],
+        )
         // An older file, or one with something else there, has none.
         for (old in listOf("", ""","hints":[1]""")) assertEquals(old, 0, read(old).sumOf { it.size })
     }

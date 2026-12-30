@@ -18,9 +18,11 @@ const [sites, confirm] = await Promise.all([SITES_URL, CONFIRM_URL].map(async (u
 });
 writeFileSync(new URL('sites.json', dir), sites);
 writeFileSync(new URL('confirm.json', dir), confirm);
+// One place a line, whatever a text has in it: the same in ParityTest.
+const flat = (s) => s.replaceAll('\n', '\\n').replaceAll('\r', '\\r');
 const lines = missions(JSON.parse(sites), JSON.parse(confirm)).map((p) => [
   p.id, p.name || '', p.city || '', p.photo, p.maybe,
-  p.asks.map((a) => `${a.id}:${a.text.length}:${a.lead}:${a.hints.map((h) => `${h.pt}/${h.en}`).join('|')}`).join(','),
+  p.asks.map((a) => `${a.id}:${a.text.length}:${a.lead}:${flat(a.hints.map((h) => `${h.pt}/${h.en}`).join('|'))}`).join(','),
   sendLinks(p, 'pt').page, sendLinks(p, 'en').photo,
 ].join('\t'));
 writeFileSync(new URL('expected.txt', dir), lines.map((l) => `${l}\n`).join(''));
