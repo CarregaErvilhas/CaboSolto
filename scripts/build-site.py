@@ -593,7 +593,9 @@ def render_android_body(lang: str) -> str:
 
 def render_privacy_body(lang: str) -> str:
     t = T[lang]
-    blocks = "\n".join(f"    <h2{' id=\"android\"' if 'Android' in h else ''}>{esc(h)}</h2>\n    <p>{esc(p)}</p>" for h, p in t["priv_items"])
+    # The app's page links straight to its part.
+    anchor = {True: ' id="android"', False: ""}
+    blocks = "\n".join(f"    <h2{anchor['Android' in h]}>{esc(h)}</h2>\n    <p>{esc(p)}</p>" for h, p in t["priv_items"])
     return f"""  <section class="info-section">
     <h1>{esc(t["priv_h1"])}</h1>
     <p class="hero-lead">{esc(t["priv_lead"])}</p>
