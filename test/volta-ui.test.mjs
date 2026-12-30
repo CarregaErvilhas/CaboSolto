@@ -62,6 +62,20 @@ test('ui: the form plans a trip, updates the link and keeps the app and marks', 
   assert.match(d.localStorage.getItem('oce.volta'), /"EDP-PRT-00001":"skipped"/);
 });
 
+test('ui: what to tell whoever answers comes with the questions, in the page\'s language', async () => {
+  const hints = { card: { pt: 'Diz o que viste', en: 'Say what you saw' } };
+  const says = async (tasks, lang) => {
+    const d = start({ load: async () => ({ sites: { sites: [] }, confirm: { hints, rows: [rows('EDP-PRT-00001', 2, 0, { tasks })] } }) });
+    await d.input('41.157, -8.579');
+    await d.submit();
+    if (lang) d.volta.setLang(lang);
+    return d.q('.volta-stops').textContent;
+  };
+  assert.match(await says(['model', 'card']), /Diz o que viste/);
+  assert.match(await says(['card'], 'en'), /Say what you saw/);
+  assert.doesNotMatch(await says(['model']), /Diz o que viste/);
+});
+
 test('ui: the app selector changes the next-stop links and the whole-trip button', async () => {
   const d = start();
   await d.input('41.157, -8.579');

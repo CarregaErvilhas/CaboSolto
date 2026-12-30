@@ -21,7 +21,10 @@ const val SITES_URL = "https://olhaoposto.ocarroeletrico.com/api/v1/sites"
 const val CONFIRM_URL = "https://postos.ocarroeletrico.com/data/confirmar.json"
 
 /** An open question about a place. [lead]: it comes from Alexandre Moleiro's uMap, credit it. */
-data class Ask(val id: String, val text: List<String>, val lead: Boolean)
+data class Ask(val id: String, val text: List<String>, val lead: Boolean, val hints: List<Hint> = emptyList())
+
+/** What to tell whoever answers. The text comes with the questions file, never from the app. */
+data class Hint(val pt: String, val en: String)
 
 /** A place worth a visit. [maybe]: there may be no charger there. */
 data class Place(
@@ -68,8 +71,8 @@ private fun truthy(e: JsonElement?): Boolean = when {
 }
 
 /** A file without its list is not what it was: better the last good copy than an empty one. */
-private fun listIn(json: String, name: String): JsonArray =
-    requireNotNull((Json.parseToJsonElement(json) as? JsonObject)?.get(name) as? JsonArray) { name }
+private fun listIn(json: JsonElement, name: String): JsonArray =
+    requireNotNull((json as? JsonObject)?.get(name) as? JsonArray) { name }
 
 private fun isPoint(lat: Double?, lon: Double?) =
     lat != null && lon != null && abs(lat) <= 90 && abs(lon) <= 180
@@ -110,7 +113,13 @@ fun missions(sitesJson: String, confirmJson: String?): List<Place> {
         }
     }
 
-    val asked = confirmJson?.let { listIn(it, "rows") } ?: JsonArray(emptyList())
+    val confirm = confirmJson?.let(Json::parseToJsonElement)
+    val asked = confirm?.let { listIn(it, "rows") } ?: JsonArray(emptyList())
+    val told = (confirm as? JsonObject)?.get("hints") as? JsonObject
+    fun hintsOf(tasks: JsonElement?) = (tasks as? JsonArray).orEmpty().mapNotNull { k ->
+        val h = k.text()?.let { told?.get(it) } as? JsonObject
+        Hint(h?.get("pt").text() ?: return@mapNotNull null, h?.get("en").text() ?: return@mapNotNull null)
+    }.distinct()
     val readable = asked.filterIsInstance<JsonObject>()
         .filter { isPoint(it["lat"].number(), it["lon"].number()) && it["raw"] is JsonArray }
     require(asked.isEmpty() || readable.isNotEmpty()) { "rows" }
@@ -119,7 +128,7 @@ fun missions(sitesJson: String, confirmJson: String?): List<Place> {
     fun isEmpty(r: JsonObject) = (r["lead"] as? JsonObject)?.get("found").text() == "empty"
     val empty = readable.filter(::isEmpty).mapNotNull { it["oop"].text() }.toSet()
 
-    val list = listIn(sitesJson, "sites")
+    val list = listIn(Json.parseToJsonElement(sitesJson), "sites")
     var read = 0
     for (s in list) {
         if (s !is JsonArray) continue
@@ -168,7 +177,7 @@ fun missions(sitesJson: String, confirmJson: String?): List<Place> {
             place.name = candidate
             place.rank = rank
         }
-        place.asks += Ask(oop, text, lead != null)
+        place.asks += Ask(oop, text, lead != null, hintsOf(r["tasks"]))
     }
     return all.filter { it.photo || it.asks.isNotEmpty() }
         .map { Place(it.id, it.lat, it.lon, it.name, it.city, it.photo, it.maybe, it.asks.toList()) }

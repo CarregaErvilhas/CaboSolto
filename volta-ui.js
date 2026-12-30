@@ -378,6 +378,7 @@ export function mount(root, {
         state ? null : s.asks.map((a, k) => [
           el('p', { class: 'volta-says' }, s.asks.length > 1 ? `${t.says} (${k + 1})` : t.says),
           a.text.map((x) => el('blockquote', { lang: 'pt' }, x)),
+          a.hints.map((h) => el('p', { class: 'volta-small' }, h[code])),
           el('p', { class: 'volta-small' }, a.lead
             ? [`${t.by} `, el('a', { href: LEAD_CREDIT.url, target: '_blank', rel: 'noopener' }, LEAD_CREDIT.name), ` ${t.on}`]
             : a.osm ? el('a', { href: `https://www.openstreetmap.org/${a.osm}`, target: '_blank', rel: 'noopener' }, t.osmNote) : t.osmNote),

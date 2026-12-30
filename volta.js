@@ -55,7 +55,8 @@ const normName = (s) => (s ? String(s).normalize('NFD').replace(/[\u0300-\u036f]
 const hasCityWord = (addr, nCity) => nCity !== '' && ` ${normName(addr)} `.includes(` ${nCity} `);
 
 // Every place worth a visit: { id, lat, lon, name, photo, maybe, asks }.
-// `maybe`: there may be no charger there. An ask: { id, text, tasks, lead, osm }.
+// `maybe`: there may be no charger there. An ask: { id, text, tasks, hints, lead, osm };
+// `hints`: what to tell whoever answers, [{ pt, en }], as the questions file has them.
 // A row that can't be read is left out. When a file has rows and none can be, it
 // is not what it was, and this throws: the caller may still have a good one.
 export function missions(sites, confirm) {
@@ -87,6 +88,13 @@ export function missions(sites, confirm) {
     return near[0][1];
   };
   const asked = (confirm && confirm.rows) || [];
+  const told = (confirm && confirm.hints) || {};
+  // Each text once, trimmed: the same as Missions.kt.
+  const hintsOf = (tasks) => [...new Map(tasks
+    .map((k) => (Object.hasOwn(told, k) ? told[k] : null))
+    .map((h) => h && { pt: textOf(h.pt), en: textOf(h.en) })
+    .filter((h) => h && h.pt && h.en)
+    .map((h) => [JSON.stringify([h.pt, h.en]), h])).values()];
   const readable = asked.filter((r) => isPoint(r) && Array.isArray(r.raw));
   if (asked.length && !readable.length) throw new TypeError('rows');
   // Nobody is sent to a charger they can't walk up to: a hotel's or a shop's,
@@ -173,7 +181,8 @@ export function missions(sites, confirm) {
       place.name = cand;
       nameRank.set(place, rank);
     }
-    place.asks.push({ id: r.oop, text, tasks: r.tasks || [], lead: !!r.lead, osm: r.el || null });
+    const tasks = Array.isArray(r.tasks) ? r.tasks : [];
+    place.asks.push({ id: r.oop, text, tasks, hints: hintsOf(tasks), lead: !!r.lead, osm: r.el || null });
   }
   return all.filter((p) => p.photo || p.asks.length);
 }
@@ -439,6 +448,9 @@ export function tripAnswer(trip, { start, mode, lang = 'pt', page }) {
         } : {}),
       };
     }),
+    // What to tell whoever answers, each once for the whole trip.
+    ...((hints) => (hints.length ? { when_answering: hints } : {}))(
+      [...new Set(trip.stops.flatMap((p) => p.asks.flatMap((a) => (a.hints || []).map((h) => (lang === 'en' ? h.en : h.pt)))))]),
     back_km: round(trip.backKm),
     back_minutes: Math.round(trip.backMinutes),
     ...(trip.stops.length ? {

@@ -52,7 +52,7 @@ fun Place.wants(context: Context, others: Int): String = buildList {
 
 fun Place.questions(context: Context): List<String> = asks.flatMap { a ->
     a.text.map { if (a.lead) context.getString(R.string.lead_credit, it) else it }
-}
+} + asks.flatMap { it.hints }.distinct().map { if (locale(context).language == "pt") it.pt else it.en }
 
 fun Alert.where(context: Context): String = seconds?.let {
     context.getString(R.string.alert_ahead, distance(context, metres), duration(context, it))
