@@ -23,6 +23,27 @@ class MissionsTest {
     private fun row(oop: String, lat: Int, more: String = "") = """{"oop":"$oop","lat":$lat,"lon":0,"raw":["x"]$more}"""
 
     // The same cases as in test/volta.test.mjs.
+    @Test fun `what to tell whoever answers comes with the file`() {
+        val rows = listOf(
+            row("A", 0, ""","tasks":["model","card","qr"]"""),
+            row("B", 5, ""","tasks":["model","odd"]"""),
+            row("C", 10),
+        ).joinToString()
+        fun read(more: String) = missions("""{"sites":[]}""", """{"rows":[$rows]$more}""").map { it.asks[0].hints }
+        val pay = """{"pt":"Diz","en":"Say"}"""
+        assertEquals(
+            listOf(listOf(Hint("Diz", "Say")), emptyList(), emptyList()),
+            read(""","hints":{"card":$pay,"qr":$pay,"odd":{"pt":"so"}}"""),
+        )
+        // Trimmed, and two with the same Portuguese but another English are two.
+        assertEquals(
+            listOf(Hint("Diz", "Say"), Hint("Diz", "Tell")),
+            read(""","hints":{"card":{"pt":" Diz\n","en":"Say "},"qr":{"pt":"Diz","en":"Tell"}}""")[0],
+        )
+        // An older file, or one with something else there, has none.
+        for (old in listOf("", ""","hints":[1]""")) assertEquals(old, 0, read(old).sumOf { it.size })
+    }
+
     @Test fun `nobody is sent to a charger only for customers, or a private one`() {
         val closed = listOf(
             row("EDP-PRT-00001", 10, ""","access":"customers""""),
