@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,7 +49,7 @@ jobs:
 
   publish:
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: android-release
     permissions:
@@ -70,7 +70,8 @@ jobs:
             echo "::error::There is no signing key yet: run android/scripts/new-key.sh"
             exit 1
           fi
-          tools="$ANDROID_HOME/build-tools/37.0.0"
+          # The newest stable ones on the runner: the image drops old versions over time.
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -name '*.*.*' ! -name '*-*' | sort -V | tail -n 1)
           key="$RUNNER_TEMP/key.p12"
           trap 'rm -f "$key"' EXIT
           (umask 077; printf '%s' "$KEYSTORE" | base64 -d > "$key")
