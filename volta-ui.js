@@ -17,6 +17,8 @@ import {
   CONFIRM_URL, LEAD_CREDIT, SITES_URL, decodeTrip, encodeTrip, goLinks, missions, plan, resume, routeLinks, sendLinks,
 } from './volta.js';
 
+// The questions about paying at the charger (Postos PT's to_confirm.py).
+const PAY = new Set(['card', 'terminal', 'qr']);
 const T = {
   pt: {
     start: 'De onde sais?', here: 'Usar a minha localiza\u00e7\u00e3o', locating: '\u00c0 procura da tua localiza\u00e7\u00e3o\u2026', hereOk: 'Sais de onde est\u00e1s.',
@@ -42,6 +44,7 @@ const T = {
     wholeOnly: 'S\u00f3 o Google Maps abre a volta toda com todas as paragens; as outras apps abrem uma paragem de cada vez.',
     next: 'A seguir', done: 'Feita', skipped: 'Saltada', photo: 'Falta uma foto', ask: 'Falta uma resposta', both: 'Faltam uma foto e uma resposta', end: 'De volta \u00e0 partida', maybe: 'Pode n\u00e3o haver aqui nenhum posto.',
     leg: '{km} km, {t}', noName: 'Posto {id}', noNameCity: 'Posto em {city}', maybeCity: 'Poss\u00edvel posto em {city}', says: 'O que falta saber', by: 'Nota de', on: 'no mapa Ca\u00e7a aos Postos', osmNote: 'Nota no OpenStreetMap',
+    pay: 'Diz o que viste: um terminal multibanco (leitor de cart\u00f5es no posto), um QR code, ou os dois. Escrever os dados do cart\u00e3o num site, depois de ler o QR code, n\u00e3o conta como terminal.',
     nav: 'Ir', send: 'Enviar foto', answer: 'Responder', page: 'Ver a p\u00e1gina', mark: 'Feita', skip: 'Saltar', undo: 'Repor', more: 'Op\u00e7\u00f5es', of: '{a}: {b}',
     min: '{n} min', h: '{h} h', hm: '{h} h {m}',
   },
@@ -69,6 +72,7 @@ const T = {
     wholeOnly: 'Only Google Maps opens the whole trip with every stop; other apps open one stop at a time.',
     next: 'Next', done: 'Done', skipped: 'Skipped', photo: 'Needs a photo', ask: 'Needs an answer', both: 'Needs a photo and an answer', end: 'Back to the start', maybe: 'There may be no charger here.',
     leg: '{km} km, {t}', noName: 'Station {id}', noNameCity: 'Charger in {city}', maybeCity: 'Possible charger in {city}', says: 'What we need to know', by: 'Note by', on: 'on the Ca\u00e7a aos Postos map', osmNote: 'Note on OpenStreetMap',
+    pay: 'Say what you saw: a bank card terminal (a card reader at the charger), a QR code, or both. Typing your card into a website after scanning the QR code does not count as a terminal.',
     nav: 'Go', send: 'Send a photo', answer: 'Answer', page: 'See the page', mark: 'Done', skip: 'Skip', undo: 'Undo', more: 'Options', of: '{a}: {b}',
     min: '{n} min', h: '{h} h', hm: '{h} h {m}',
   },
@@ -378,6 +382,8 @@ export function mount(root, {
         state ? null : s.asks.map((a, k) => [
           el('p', { class: 'volta-says' }, s.asks.length > 1 ? `${t.says} (${k + 1})` : t.says),
           a.text.map((x) => el('blockquote', { lang: 'pt' }, x)),
+          // "Takes bank cards?" gets a yes from whoever paid on a website: say what counts.
+          a.tasks.some((x) => PAY.has(x)) ? el('p', { class: 'volta-small' }, t.pay) : null,
           el('p', { class: 'volta-small' }, a.lead
             ? [`${t.by} `, el('a', { href: LEAD_CREDIT.url, target: '_blank', rel: 'noopener' }, LEAD_CREDIT.name), ` ${t.on}`]
             : a.osm ? el('a', { href: `https://www.openstreetmap.org/${a.osm}`, target: '_blank', rel: 'noopener' }, t.osmNote) : t.osmNote),
