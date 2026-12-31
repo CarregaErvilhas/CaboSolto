@@ -98,6 +98,9 @@ fun readMissions(json: String): List<Place> {
 /** The same addresses as `sendLinks()` in volta.js. */
 data class Links(val page: String, val photo: String)
 
+/** Where each question is answered, by the [ids] of a place's asks: `answers` of `sendLinks()`. */
+fun answerLinks(ids: List<String>, english: Boolean): List<String> = ids.map { linksFor(it, english).page + "#por-confirmar" }
+
 fun linksFor(id: String, english: Boolean): Links {
     val base = "https://olhaoposto.ocarroeletrico.com" + if (english) "/en" else ""
     val location = id.startsWith("HUB-") || id.startsWith("EST-")

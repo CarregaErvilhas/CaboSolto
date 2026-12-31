@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
 import com.ocarroeletrico.core.Alert
+import com.ocarroeletrico.core.answerLinks
 import com.ocarroeletrico.core.linksFor
 
 object Alerts {
@@ -72,7 +73,7 @@ object Alerts {
         val title = p.title(context)
         val text = "${alert.where(context)}. ${p.wants(context, alert.others)}"
         val now = System.currentTimeMillis()
-        context.app.store.add(Given(p.id, title, (listOf(p.wants(context, alert.others)) + p.questions(context)).joinToString("\n"), p.photo, p.lat, p.lon, now))
+        context.app.store.add(Given(p.id, title, (listOf(p.wants(context, alert.others)) + p.questions(context)).joinToString("\n"), p.photo, p.asks.map { it.id }, p.lat, p.lon, now))
 
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
@@ -87,6 +88,8 @@ object Alerts {
             .setAutoCancel(true)
             .setContentIntent(activity(context, open(links.page)))
         if (p.photo) b.addAction(0, context.getString(R.string.send_photo), activity(context, open(links.photo)))
+        // Android shows three buttons at most: one for the first question. The app has them all.
+        answerLinks(p.asks.map { it.id }, english(context)).firstOrNull()?.let { b.addAction(0, context.getString(R.string.answer), activity(context, open(it))) }
         b.addAction(0, context.getString(R.string.navigate), activity(context, navigate(p.lat, p.lon, title)))
         if (context.app.store.settings.value.car) forCar(context, b, p.id, title, text, now)
         else b.setStyle(NotificationCompat.BigTextStyle().bigText((listOf(text) + p.questions(context)).joinToString("\n")))

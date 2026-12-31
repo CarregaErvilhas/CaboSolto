@@ -12,6 +12,11 @@
   --v-on: var(--on-accent, var(--on-ink, Canvas));
   --v-radius: var(--volta-radius, 999px);
   --v-alert: var(--alert, var(--sev-critico, currentColor));
+  /* What a stop needs, in both themes. The same as NeedColours in the Android app. */
+  --v-photo: #F2B33D;
+  --v-on-photo: #0F172A;
+  --v-answer: #7C5CE0;
+  --v-on-answer: #FFFFFF;
   color: var(--v-fg);
   line-height: 1.5;
 }
@@ -53,11 +58,18 @@
 .volta-map polyline { fill: none; stroke: var(--v-ctl); stroke-width: 2; stroke-linejoin: round; }
 .volta-dot rect { fill: var(--v-card); stroke: var(--v-fg); stroke-width: 1.5; }
 .volta-dot text { fill: var(--v-fg); font-size: 12px; font-weight: 700; }
-.volta-dot-next rect { fill: var(--v-accent); stroke: var(--v-accent); }
-.volta-dot-next text { fill: var(--v-on); }
+.volta-dot.volta-is-photo rect { fill: var(--v-photo); stroke: var(--v-on-photo); }
+.volta-dot.volta-is-answer rect { fill: var(--v-answer); stroke: var(--v-on-photo); }
+.volta-dot.volta-is-both rect { fill: var(--v-photo); stroke: var(--v-answer); stroke-width: 3; }
+.volta-dot:is(.volta-is-photo, .volta-is-both) text { fill: var(--v-on-photo); }
+.volta-dot.volta-is-answer text { fill: var(--v-on-answer); }
+.volta-dot rect.volta-ring { fill: var(--v-card); stroke: var(--v-accent); stroke-width: 2.5; }
 .volta-dot-past rect { stroke: var(--v-ctl); }
 .volta-dot-past text { fill: var(--v-muted); }
 .volta-start { fill: var(--v-fg); }
+.volta-legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0; padding: 0; list-style: none; font-size: .9375rem; }
+.volta-legend li { display: flex; align-items: center; gap: .5rem; }
+.volta-key { flex: none; width: 16px; height: 16px; border: 2px solid var(--v-on-photo); border-radius: 50%; forced-color-adjust: none; }
 .volta-progress { font-weight: 700; }
 
 /* The trip as a route: one line down the side, the length of each leg written
@@ -85,7 +97,9 @@
 }
 .volta-what { grid-column: 2; display: grid; gap: .35rem; min-width: 0; padding-block: .2rem .35rem; overflow-wrap: anywhere; }
 .volta-stop h3 { font-size: 1.0625rem; line-height: 1.35; }
-.volta-next .volta-mark { color: var(--v-on); background: var(--v-accent); border-color: var(--v-accent); }
+:is(.volta-key, .volta-mark, .volta-btn).volta-is-photo { color: var(--v-on-photo); background: var(--v-photo); border-color: var(--v-on-photo); }
+:is(.volta-key, .volta-mark, .volta-btn).volta-is-answer { color: var(--v-on-answer); background: var(--v-answer); border-color: var(--v-on-photo); }
+:is(.volta-key, .volta-mark).volta-is-both { color: var(--v-on-photo); background: var(--v-photo); border: 4px solid var(--v-answer); }
 .volta-next .volta-what { gap: .75rem; padding: 1rem; background: var(--v-card); border: 2px solid var(--v-accent); border-radius: 14px; }
 .volta-next h3 { font-size: 1.375rem; line-height: 1.2; }
 .volta-next .volta-row > .volta-primary { flex: 1 0 100%; }

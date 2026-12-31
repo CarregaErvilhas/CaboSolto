@@ -94,6 +94,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withResumed
 import com.ocarroeletrico.core.Alert
 import com.ocarroeletrico.core.AlertSettings
+import com.ocarroeletrico.core.answerLinks
 import com.ocarroeletrico.core.linksFor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -385,13 +386,14 @@ private fun Recent(given: List<Given>, onClear: () -> Unit) = Column(Modifier.wi
 private fun GivenCard(g: Given, now: Long) = Box {
     val context = LocalContext.current
     val links = remember(g.id) { linksFor(g.id, Alerts.english(context)) }
+    val answers = remember(g.asks) { answerLinks(g.asks, Alerts.english(context)) }
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { context.go(Alerts.open(links.page)) }) {
         Text(g.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         Text(g.text)
         Text(ago(context, g.timeMs, now), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (g.photo) Button({ context.go(Alerts.open(links.photo)) }) { Text(stringResource(R.string.send_photo)) }
+        SendButtons(if (g.photo) links.photo else null, answers)
         FilledTonalButton({ context.go(Alerts.navigate(g.lat, g.lon, g.name)) }) { Text(stringResource(R.string.navigate)) }
     }
 }

@@ -39,6 +39,10 @@
     <string name="map_nearest">Nearest</string>
     <string name="map_where">%1$s %2$s</string>
     <string name="map_tap">Tap a dot to see that charger.</string>
+    <string name="map_pinch">Pinch the map with two fingers to change the radius.</string>
+    <string name="legend_photo">Needs a photo</string>
+    <string name="legend_answer">Needs an answer</string>
+    <string name="legend_both">Needs both</string>
     <string name="map_next">Next charger</string>
     <string name="map_previous">Previous charger</string>
     <string name="map_radius">Radius</string>
@@ -46,7 +50,6 @@
     <string name="map_streets_help">Downloads a map of your area, about 15 km across, from our own server. Your exact position stays on your phone.</string>
     <string name="map_streets_failed">I couldn\'t get the streets. I\'ll try again shortly.</string>
     <string name="map_credit">Roads and towns © OpenStreetMap contributors</string>
-    <string name="kilometres">%1$d\u00A0km</string>
     <string name="north">N</string>
     <string-array name="compass">
         <item>north</item>
@@ -82,6 +85,7 @@
     <string name="just_now">Just now</string>
     <string name="clear">Clear</string>
     <string name="send_photo">Send a photo</string>
+    <string name="answer">Answer</string>
     <string name="navigate">Directions</string>
 
     <string name="settings">When to alert you</string>

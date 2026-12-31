@@ -65,4 +65,9 @@ class MissionsTest {
             }
         }
     }
+
+    @Test fun `each question has its own address`() {
+        val base = "https://olhaoposto.ocarroeletrico.com"
+        assertEquals(listOf("$base/postos/A#por-confirmar", "$base/locais/HUB-w1#por-confirmar"), answerLinks(listOf("A", "HUB-w1"), english = false))
+    }
 }

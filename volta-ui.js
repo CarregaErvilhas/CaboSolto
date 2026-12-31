@@ -39,7 +39,7 @@ const T = {
     wholeOnly: 'S\u00f3 o Google Maps abre a volta toda com todas as paragens; as outras apps abrem uma paragem de cada vez.',
     next: 'A seguir', done: 'Feita', skipped: 'Saltada', photo: 'Falta uma foto', ask: 'Falta uma resposta', both: 'Faltam uma foto e uma resposta', end: 'De volta \u00e0 partida', maybe: 'Pode n\u00e3o haver aqui nenhum posto.',
     leg: '{km} km, {t}', says: 'O que falta saber', by: 'Nota de', on: 'no mapa Ca\u00e7a aos Postos', osmNote: 'Nota no OpenStreetMap',
-    nav: 'Ir', send: 'Enviar foto', answer: 'Responder', page: 'Ver a p\u00e1gina', mark: 'Feita', skip: 'Saltar', undo: 'Repor', more: 'Op\u00e7\u00f5es', of: '{a}: {b}',
+    nav: 'Ir', send: 'Enviar foto', answer: 'Responder', page: 'Ver a p\u00e1gina', mark: 'Feita', skip: 'Saltar', undo: 'Repor', more: 'Op\u00e7\u00f5es', legend: 'Legenda', keys: ['Falta foto', 'Falta resposta', 'Faltam as duas'], of: '{a}: {b}',
     min: '{n} min', h: '{h} h', hm: '{h} h {m}',
   },
   en: {
@@ -64,7 +64,7 @@ const T = {
     wholeOnly: 'Only Google Maps opens the whole trip with every stop; other apps open one stop at a time.',
     next: 'Next', done: 'Done', skipped: 'Skipped', photo: 'Needs a photo', ask: 'Needs an answer', both: 'Needs a photo and an answer', end: 'Back to the start', maybe: 'There may be no charger here.',
     leg: '{km} km, {t}', says: 'What we need to know', by: 'Note by', on: 'on the Ca\u00e7a aos Postos map', osmNote: 'Note on OpenStreetMap',
-    nav: 'Go', send: 'Send a photo', answer: 'Answer', page: 'See the page', mark: 'Done', skip: 'Skip', undo: 'Undo', more: 'Options', of: '{a}: {b}',
+    nav: 'Go', send: 'Send a photo', answer: 'Answer', page: 'See the page', mark: 'Done', skip: 'Skip', undo: 'Undo', more: 'Options', legend: 'Key', keys: ['Needs a photo', 'Needs an answer', 'Needs both'], of: '{a}: {b}',
     min: '{n} min', h: '{h} h', hm: '{h} h {m}',
   },
 };
@@ -271,6 +271,14 @@ export function mount(root, {
   const keep = () => writeStore({ app, hash: trip ? encodeTrip(trip.mode, trip.stops) : undefined, marks });
   const nextId = () => (trip.stops.find((s) => !marks[s.id]) || {}).id;
 
+  // What a stop, or several in one mark, needs: the colour of its mark.
+  const needOf = (stops) => {
+    const photo = stops.some((s) => s.photo);
+    return photo && stops.some((s) => s.asks.length) ? 'both' : photo ? 'photo' : 'answer';
+  };
+  const legend = () => el('ul', { class: 'volta-legend', role: 'list', 'aria-label': t.legend },
+    ['photo', 'answer', 'both'].map((k, i) => el('li', {}, el('span', { class: `volta-key volta-is-${k}`, 'aria-hidden': 'true' }), t.keys[i])));
+
   function drawTrip(focus) {
     const n = trip.stops.length;
     const count = n === 1 ? t.stops1 : fill(t.stopsN, { n });
@@ -286,7 +294,7 @@ export function mount(root, {
         el('p', {}, trip.km ? fill(t.sum, { s: count, km: num(trip.km), t: span(trip.minutes) }) : `${count}.`, ' ', t.approx,
           trip.mode === 'car' ? ` ${t.safe}` : ''),
         trip.gone ? el('p', { class: 'volta-small' }, trip.gone === 1 ? t.gone1 : fill(t.goneN, { n: trip.gone })) : null),
-      map, progress, list,
+      map, legend(), progress, list,
       el('div', { class: 'volta-foot' },
         whole,
         el('div', { class: 'volta-field volta-inline' }, el('label', { for: 'volta-app' }, t.openWith), pick),
@@ -341,8 +349,8 @@ export function mount(root, {
       const need = s.photo && s.asks.length ? t.both : s.photo ? t.photo : t.ask;
       const buttons = el('div', { class: 'volta-row' },
         out(goLinks(s, trip.mode)[app], t.nav, isNext ? ' volta-primary' : '', about(t.nav)),
-        s.photo ? out(go.photo, t.send, '', about(t.send)) : null,
-        go.answers.map((href, k) => out(href, go.answers.length > 1 ? `${t.answer} ${k + 1}` : t.answer, '', about(go.answers.length > 1 ? `${t.answer} ${k + 1}` : t.answer))),
+        s.photo ? out(go.photo, t.send, ' volta-is-photo', about(t.send)) : null,
+        go.answers.map((href, k) => out(href, go.answers.length > 1 ? `${t.answer} ${k + 1}` : t.answer, ' volta-is-answer', about(go.answers.length > 1 ? `${t.answer} ${k + 1}` : t.answer))),
         out(go.page, t.page, '', about(t.page)),
         state ? el('button', { class: 'volta-btn', type: 'button', 'aria-label': about(t.undo), onclick: () => mark(s, i, null) }, t.undo) : [
           el('button', { class: 'volta-btn', type: 'button', 'aria-label': about(t.mark), onclick: () => mark(s, i, 'done') }, t.mark),
@@ -350,7 +358,7 @@ export function mount(root, {
         ]);
       return el('li', { class: `volta-stop${isNext ? ' volta-next' : ''}${state ? ' volta-past' : ''}`, 'aria-current': isNext ? 'step' : null },
         leg(s),
-        el('span', { class: 'volta-mark', 'aria-hidden': 'true' }, state === 'done' ? '\u2713' : state ? '\u2013' : String(i + 1)),
+        el('span', { class: `volta-mark${state ? '' : ` volta-is-${needOf([s])}`}`, 'aria-hidden': 'true' }, state === 'done' ? '\u2713' : state ? '\u2013' : String(i + 1)),
         el('div', { class: 'volta-what' },
         el('h3', { tabindex: -1 }, el('span', { class: 'volta-sr' }, `${i + 1}. `), name),
         el('p', { class: 'volta-need' }, state ? t[state] : isNext ? fill(t.of, { a: t.next, b: need.charAt(0).toLowerCase() + need.slice(1) }) : need),
@@ -411,8 +419,10 @@ export function mount(root, {
     const dots = groups.map((g) => {
       const text = g.from === g.to ? String(g.from) : `${g.from}\u2013${g.to}`;
       const w = Math.max(22, text.length * 7 + 10);
-      const cls = g.all.some((s) => s.id === next) ? ' volta-dot-next' : g.all.every((s) => marks[s.id]) ? ' volta-dot-past' : '';
+      const todo = g.all.filter((s) => !marks[s.id]);
+      const cls = todo.length ? ` volta-is-${needOf(todo)}` : ' volta-dot-past';
       return svg('g', { class: `volta-dot${cls}` },
+        g.all.some((s) => s.id === next) ? svg('rect', { class: 'volta-ring', x: g.x - w / 2 - 4, y: g.y - 15, width: w + 8, height: 30, rx: 15 }) : null,
         svg('rect', { x: g.x - w / 2, y: g.y - 11, width: w, height: 22, rx: 11 }), svg('text', { x: g.x, y: g.y + 4.5, 'text-anchor': 'middle' }, text));
     });
     const marker = [];
