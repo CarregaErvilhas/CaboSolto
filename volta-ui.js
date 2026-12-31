@@ -6,10 +6,14 @@
 //   volta.setLang('en');
 //
 // Options: lang ('pt' or 'en'); geocode, an async (text, lang) => {lat, lon,
-// name} or null for sites that can look a place up; load, to bring the list from
+// name} or null for sites that can look a place up; streets, an async view =>
+// what to draw under the trip (site/streets.js; view.trip is all it may ask by),
+// or null for just the sketch;
+// wantsStreets, whether to ask for them now; load, to bring the list from
 // elsewhere (tests).
 //
-// The start stays in memory: it is never stored, sent or put in the link. The
+// The start stays in memory: it is never stored, sent or put in the link. Whoever
+// brings the streets asks for them by area, never by position. The
 // stops are in the address (#v1=...), what is done in localStorage. Strict
 // CSP: no inline styles, no HTML strings. ASCII, like the rest of the kit.
 import {
@@ -21,6 +25,7 @@ const T = {
     start: 'De onde sais?', here: 'Usar a minha localiza\u00e7\u00e3o', locating: '\u00c0 procura da tua localiza\u00e7\u00e3o\u2026', hereOk: 'Sais de onde est\u00e1s.',
     or: 'Ou escreve coordenadas, ou cola uma liga\u00e7\u00e3o do Google Maps', orPlace: 'Ou escreve uma terra, uma morada ou coordenadas',
     private: 'O ponto de partida fica no teu telem\u00f3vel: n\u00e3o o guardamos nem vai na liga\u00e7\u00e3o que partilhares. S\u00f3 a app de mapas que escolheres o recebe, se abrires l\u00e1 a volta toda ou o caminho de volta.',
+    privateArea: 'Para desenhar as ruas, o nosso servidor s\u00f3 fica a saber a zona, em quadrados com cerca de 15 km ou mais.',
     privateGeo: 'A tua localiza\u00e7\u00e3o fica no teu telem\u00f3vel. S\u00f3 a app de mapas que escolheres a recebe, se abrires l\u00e1 a volta toda ou o caminho de volta. Se escreveres uma terra ou morada, \u00e9 o OpenStreetMap que a procura.',
     how: 'Como vais?', foot: 'A p\u00e9', micro: 'Micro mobilidade', car: 'Motorizado', time: 'Quanto tempo tens?', km: 'M\u00e1ximo de quil\u00f3metros',
     go: 'Jogar', limit: 'Limitar os quil\u00f3metros', planning: 'A preparar\u2026',
@@ -34,7 +39,7 @@ const T = {
     progress: '{n} de {m} feitas', allDone: 'Volta completa. Obrigado!', gone1: 'Uma das paragens j\u00e1 n\u00e3o precisa de nada.', goneN: '{n} das paragens j\u00e1 n\u00e3o precisam de nada.',
     whole: 'Abrir tudo no Google Maps', wholeN: 'Google Maps, parte {i} de {n}', back: 'Voltar \u00e0 partida no Google Maps', wholeNote: 'Se abrir no browser em vez da app, o Google Maps s\u00f3 mostra tr\u00eas paragens.',
     share: 'Partilhar', shareTitle: 'Cabo Solto \u2014 Ca\u00e7a aos Postos #ca\u00e7aaospostos', copied: 'Liga\u00e7\u00e3o copiada.', copyFail: 'Copia a liga\u00e7\u00e3o da barra de endere\u00e7o.', again: 'Novo jogo',
-    map: 'Esquema da volta: a lista abaixo tem as mesmas paragens.', startMark: 'Partida', openWith: 'Abrir o caminho com',
+    map: 'Mapa da volta: a lista abaixo tem as mesmas paragens.', straight: 'As linhas entre paragens s\u00e3o a direito, n\u00e3o pelas ruas.', mapBy: 'Mapa:', startMark: 'Partida', openWith: 'Abrir o caminho com',
     nextIn: 'Pr\u00f3xima paragem no {app}', backIn: 'Voltar \u00e0 partida no {app}', openIn: 'Abrir no {app}',
     wholeOnly: 'S\u00f3 o Google Maps abre a volta toda com todas as paragens; as outras apps abrem uma paragem de cada vez.',
     next: 'A seguir', done: 'Feita', skipped: 'Saltada', photo: 'Falta uma foto', ask: 'Falta uma resposta', both: 'Faltam uma foto e uma resposta', end: 'De volta \u00e0 partida', maybe: 'Pode n\u00e3o haver aqui nenhum posto.',
@@ -46,6 +51,7 @@ const T = {
     start: 'Where do you start?', here: 'Use my location', locating: 'Looking for your location\u2026', hereOk: 'You start from where you are.',
     or: 'Or type coordinates, or paste a Google Maps link', orPlace: 'Or type a town, an address or coordinates',
     private: 'Your starting point stays on your phone: we do not store it and it is not in the link you share. Only the maps app you choose gets it, if you open the whole trip or the way back there.',
+    privateArea: 'To draw the streets, our server only learns the area, in squares about 15 km wide or more.',
     privateGeo: 'Your location stays on your phone. Only the maps app you choose gets it, if you open the whole trip or the way back there. If you type a town or address, OpenStreetMap looks it up.',
     how: 'How are you going?', foot: 'On foot', micro: 'Micro mobility', car: 'Motorised', time: 'How long have you got?', km: 'Maximum kilometres',
     go: 'Play', limit: 'Limit the kilometres', planning: 'Preparing\u2026',
@@ -59,7 +65,7 @@ const T = {
     progress: '{n} of {m} done', allDone: 'Trip complete. Thank you!', gone1: 'One of the stops no longer needs anything.', goneN: '{n} of the stops no longer need anything.',
     whole: 'Open it all in Google Maps', wholeN: 'Google Maps, part {i} of {n}', back: 'Back to the start in Google Maps', wholeNote: 'If it opens in the browser rather than the app, Google Maps only shows three stops.',
     share: 'Share', shareTitle: 'Cabo Solto \u2014 Ca\u00e7a aos Postos #ca\u00e7aaospostos', copied: 'Link copied.', copyFail: 'Copy the link from the address bar.', again: 'New game',
-    map: 'Sketch of the trip: the list below has the same stops.', startMark: 'Start', openWith: 'Open directions with',
+    map: 'Map of the trip: the list below has the same stops.', straight: 'The lines between stops are straight, not along the streets.', mapBy: 'Map:', startMark: 'Start', openWith: 'Open directions with',
     nextIn: 'Next stop in {app}', backIn: 'Back to the start in {app}', openIn: 'Open in {app}',
     wholeOnly: 'Only Google Maps opens the whole trip with every stop; other apps open one stop at a time.',
     next: 'Next', done: 'Done', skipped: 'Skipped', photo: 'Needs a photo', ask: 'Needs an answer', both: 'Needs a photo and an answer', end: 'Back to the start', maybe: 'There may be no charger here.',
@@ -106,7 +112,7 @@ function writeStore(value) {
 }
 
 export function mount(root, {
-  lang = 'pt', geocode = null, load = download,
+  lang = 'pt', geocode = null, streets = null, wantsStreets = () => true, load = download,
 } = {}) {
   let t = T[lang] || T.pt;
   let code = T[lang] ? lang : 'pt';
@@ -121,6 +127,7 @@ export function mount(root, {
   let waiting = null;     // the location asked for, until it comes or fails
   let release = null;     // stops waiting for it
   let run = 0;            // the newest search or location request wins
+  let ground = null;      // { key, base, coming, failed, again }: the streets of the view on the page
   const form = { mode: 'foot', minutes: 60, km: '', text: '' };
 
   const el = (tag, attrs, ...kids) => {
@@ -254,7 +261,7 @@ export function mount(root, {
     },
     el('fieldset', {}, el('legend', {}, t.start), locate, ok,
       el('label', { for: 'volta-from' }, geocode ? t.orPlace : t.or), place, error,
-      el('p', { class: 'volta-small', id: 'volta-p' }, geocode ? t.privateGeo : t.private)),
+      el('p', { class: 'volta-small', id: 'volta-p' }, geocode ? t.privateGeo : t.private, streets && wantsStreets() ? ` ${t.privateArea}` : null)),
     radios('mode', t.how, [['foot', t.foot], ['micro', t.micro], ['car', t.car]], form.mode, (v) => { form.mode = v; }),
     radios('minutes', t.time, TIMES.map((m) => [m, span(m)]), form.minutes, (v) => { form.minutes = v; }),
     el('details', { open: !!form.km }, el('summary', {}, t.limit),
@@ -313,7 +320,7 @@ export function mount(root, {
         ...trip.stops.map((s, i) => card(s, i)),
         start ? el('li', { class: 'volta-end' }, leg({ legKm: trip.backKm, legMinutes: trip.backMinutes }), el('p', {}, t.end)) : null,
       ].filter(Boolean));
-      map.replaceChildren(...[sketch()].filter(Boolean));
+      drawMap();
       const left = trip.stops.filter((s) => !marks[s.id]);
       // Google Maps takes a whole trip of waypoints; the other apps only one
       // destination, so there they go to the next stop (or back to the start).
@@ -330,6 +337,35 @@ export function mount(root, {
       }
       whole.append(...notes);
     }
+    function drawMap() {
+      const at = view();
+      if (!at) { map.replaceChildren(); return; }
+      const key = [at.x0, at.y0, at.x1, at.y1].join();
+      if (ground?.key !== key) {
+        const mine = { key, base: null, coming: !!streets && wantsStreets() };
+        ground = mine;
+        // Without them (offline, data saver) the sketch is all there is.
+        if (mine.coming) {
+          streets(at).then((base) => { mine.base = base; }, () => { mine.failed = true; }).then(() => {
+            mine.coming = false;
+            // The trip may have gone, or changed, while they came.
+            if (ground !== mine) return;
+            // Back online while this one was still failing: once more.
+            if (mine.failed && mine.again) ground = null;
+            showMap();
+          });
+        }
+      }
+      const { base, coming } = ground;
+      map.replaceChildren(...[
+        sketch(at, base),
+        // The credit is there while they come, so nothing moves when they do.
+        el('p', { class: 'volta-small' }, t.straight, base || coming ? [` ${t.mapBy} `,
+          el('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '\u00a9 OpenStreetMap'), ', ',
+          el('a', { href: 'https://protomaps.com', target: '_blank', rel: 'noopener' }, 'Protomaps')] : null),
+      ]);
+    }
+    showMap = () => { if (map.isConnected) drawMap(); };
     const mark = (s, i, value) => {
       if (value) marks[s.id] = value; else delete marks[s.id];
       keep(); drawStops();
@@ -379,7 +415,7 @@ export function mount(root, {
   }
 
   function leave() {
-    trip = null; marks = {}; run++;
+    trip = null; marks = {}; run++; ground = null;
     keep();
     history.replaceState(null, '', location.pathname + location.search);
     say('');
@@ -394,20 +430,72 @@ export function mount(root, {
     try { await navigator.clipboard.writeText(url); say(t.copied); } catch { say(t.copyFail); }
   }
 
-  // Straight lines between the stops: no map tiles, so nobody else learns where.
-  function sketch() {
-    const [W, tall, pad] = [360, 230, 24];
-    const pts = [...trip.stops, ...(start ? [start] : [])];
+  // The part of the world the map shows, in Web Mercator from 0 to 1, as the
+  // streets come: the stops and the start with room around them, and never less
+  // than some 400 m, so it has streets to show. `trip` is only the stops and the
+  // start: the room around them must not choose what the server is asked for.
+  const [W, H, PAD, LEAST] = [360, 300, 30, 1.3e-5];
+  const world = ({ lat, lon }) => [(lon + 180) / 360, (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2];
+  function view() {
+    const pts = [...trip.stops, ...(start ? [start] : [])].map(world);
     if (pts.length < 2) return null;
-    const lats = pts.map((p) => p.lat);
-    const lons = pts.map((p) => p.lon);
+    const [xs, ys] = [0, 1].map((i) => pts.map((p) => p[i]));
     const mid = (a) => (Math.min(...a) + Math.max(...a)) / 2;
-    const [y0, x0] = [mid(lats), mid(lons)];
-    const kx = Math.cos((y0 * Math.PI) / 180);
-    const size = (a) => Math.max(...a) - Math.min(...a);
-    const k = Math.min((W - 2 * pad) / Math.max(size(lons) * kx, 1e-4), (tall - 2 * pad) / Math.max(size(lats), 1e-4));
-    const H = Math.round(Math.max(2 * pad + size(lats) * k, 70));
-    const at = (p) => [W / 2 + (p.lon - x0) * kx * k, H / 2 - (p.lat - y0) * k].map((v) => Math.round(v * 10) / 10);
+    const size = (a) => Math.max(Math.max(...a) - Math.min(...a), LEAST);
+    const k = Math.min((W - 2 * PAD) / size(xs), (H - 2 * PAD) / size(ys));
+    const [x, y] = [mid(xs), mid(ys)];
+    return {
+      x0: x - W / 2 / k, x1: x + W / 2 / k, y0: y - H / 2 / k, y1: y + H / 2 / k, k,
+      trip: { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) },
+    };
+  }
+
+  const round = (v) => Math.round(v * 10) / 10;
+  // The ground under the trip: green, water and roads by size; and the names, for
+  // over its lines, where they fit between the marks (`taken`).
+  function drawGround(base, v, taken) {
+    const path = (shape, close) => shape.map((line) => {
+      let d = '';
+      let [px, py] = [NaN, NaN];
+      for (let i = 0; i < line.length; i += 2) {
+        const [x, y] = [round((line[i] - v.x0) * v.k), round((line[i + 1] - v.y0) * v.k)];
+        // Nothing smaller than half a unit would show.
+        if (i && i < line.length - 2 && Math.abs(x - px) < 0.5 && Math.abs(y - py) < 0.5) continue;
+        d += `${i ? 'L' : 'M'}${x} ${y}`;
+        [px, py] = [x, y];
+      }
+      return close ? `${d}Z` : d;
+    }).join('');
+    const areas = (list, cls) => list.map((s) => svg('path', { class: cls, d: path(s, true) }));
+    const lines = (list, cls) => (list.length ? [svg('path', { class: cls, d: list.map((s) => path(s, false)).join('') })] : []);
+    const names = [];
+    const clear = (b) => !taken.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+    const seen = new Set();
+    for (const p of [...base.places].sort((a, b) => a.rank - b.rank)) {
+      if (names.length >= 12) break;
+      if (seen.has(p.name)) continue; // On the edge of two tiles, it is in both.
+      const [x, y] = [round((p.x - v.x0) * v.k), round((p.y - v.y0) * v.k)];
+      const half = p.name.length * (p.rank ? 3.1 : 4) + 3;
+      const box = [x - half, y - 10, x + half, y + 5];
+      if (box[0] < 0 || box[2] > W || box[1] < 0 || box[3] > H || !clear(box)) continue;
+      seen.add(p.name); taken.push(box);
+      names.push(svg('text', { class: `volta-name${p.rank ? '' : ' volta-name-city'}`, x, y, 'text-anchor': 'middle' }, p.name));
+    }
+    // Close up, a street as thin as from afar would look like a scratch; and some
+    // 8 km across, all of them would be a blur. Only decided here, once they came.
+    const wide = v.x1 - v.x0;
+    const near = wide < 8e-5;
+    // Up to a megabyte in a city: drawn once, not on every mark.
+    ground.land ??= svg('g', { class: `volta-ground${near ? ' volta-near' : ''}` },
+      svg('rect', { class: 'volta-land', width: W, height: H }),
+      ...areas(base.green, 'volta-green'), ...lines(base.rivers, 'volta-river'), ...areas(base.water, 'volta-water'),
+      ...lines(wide < 2.5e-4 ? base.roads[2] : [], 'volta-street'), ...lines(base.roads[1], 'volta-road'), ...lines(base.roads[0], 'volta-highway'));
+    return [ground.land, svg('g', { class: 'volta-names' }, ...names)];
+  }
+
+  // The trip: straight lines between the stops, on the streets when they came.
+  function sketch(v, base) {
+    const at = (p) => { const [x, y] = world(p); return [round((x - v.x0) * v.k), round((y - v.y0) * v.k)]; };
     const path = [...(start ? [start] : []), ...trip.stops, ...(start ? [start] : [])].map(at);
     // Stops this close share a mark: "3-6".
     const groups = [];
@@ -420,6 +508,7 @@ export function mount(root, {
     const dots = groups.map((g) => {
       const text = g.from === g.to ? String(g.from) : `${g.from}\u2013${g.to}`;
       const w = Math.max(22, text.length * 7 + 10);
+      g.w = w;
       const todo = g.all.filter((s) => !marks[s.id]);
       const cls = todo.length ? needClass(todo) : ' volta-dot-past';
       return svg('g', { class: `volta-dot${cls}` },
@@ -427,17 +516,22 @@ export function mount(root, {
         svg('rect', { x: g.x - w / 2, y: g.y - 11, width: w, height: 22, rx: 11 }), svg('text', { x: g.x, y: g.y + 4.5, 'text-anchor': 'middle' }, text));
     });
     const marker = [];
+    const taken = groups.map((g) => [g.x - g.w / 2 - 6, g.y - 16, g.x + g.w / 2 + 6, g.y + 16]);
     if (start) {
       const [x, y] = at(start);
+      taken.push([x - 12, y - 12, x + 12, y + 12]);
       marker.push(svg('path', { class: 'volta-start', d: `M${x - 9} ${y}L${x} ${y - 9}L${x + 9} ${y}L${x} ${y + 9}Z` }, svg('title', {}, t.startMark)));
     }
-    return svg('svg', { class: 'volta-map', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': t.map },
-      svg('polyline', { points: path.map((p) => p.join()).join(' ') }), ...dots.reverse(), ...marker);
+    const points = path.map((p) => p.join()).join(' ');
+    const [land, names] = base ? drawGround(base, v, taken) : [];
+    return svg('svg', { class: `volta-map${base ? ' volta-real' : ''}`, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': t.map },
+      ...(base ? [land, svg('polyline', { class: 'volta-under', points })] : []),
+      svg('polyline', { class: 'volta-route', points }), ...(base ? [names] : []), ...dots.reverse(), ...marker);
   }
 
   // The form, with no trip behind it: one still loading must not come back.
   function noTrip() {
-    trip = null; marks = {}; run++;
+    trip = null; marks = {}; run++; ground = null;
     say('');
     drawForm();
   }
@@ -474,6 +568,13 @@ export function mount(root, {
       if (mine === run) { noTrip(); say(t.eLoad); }
     }
   }
+  // The map on the page now: another language draws a new one.
+  let showMap = () => {};
+  // The streets that failed while offline, or are about to.
+  addEventListener('online', () => {
+    if (ground?.coming) ground.again = true;
+    else if (ground?.failed) { ground = null; showMap(); }
+  });
   addEventListener('hashchange', () => {
     // An anchor of the page ("skip to the content"), not a trip: put ours back.
     if (location.hash && !decodeTrip(location.hash)) {

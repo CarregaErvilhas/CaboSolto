@@ -35,7 +35,7 @@ CSP = (
     "style-src 'self'; "
     "img-src 'self' data:; "
     "font-src 'self'; "
-    "connect-src 'self' https://olhaoposto.ocarroeletrico.com "
+    "connect-src 'self' https://olhaoposto.ocarroeletrico.com https://maptiles.ocarroeletrico.com "
     "https://nominatim.openstreetmap.org; "
     "manifest-src 'self'; "
     "form-action 'none'; "
@@ -53,6 +53,7 @@ BRAND_FILES = (
 VOLTA_FILES = ("volta.js", "volta-ui.js", "volta.css")
 STATIC_FILES = (
     "nominatim.js",
+    "streets.js",
     "boot.js",
     "app.js",
     "site.webmanifest",
@@ -114,10 +115,11 @@ T = {
         "priv_title": "Privacidade | Cabo Solto — Caça aos Postos",
         "priv_desc": "Como o Cabo Solto protege a tua localização: o ponto de partida nunca sai do dispositivo.",
         "priv_h1": "Privacidade",
-        "priv_lead": "O planeamento da volta corre todo no teu navegador. O teu ponto de partida nunca chega aos nossos servidores.",
+        "priv_lead": "O planeamento da volta corre todo no teu navegador. O teu ponto de partida nunca chega aos nossos servidores: para desenhar o mapa, só ficam a saber a zona.",
         "priv_items": [
             ("Localização e ponto de partida", "A localização do dispositivo só é pedida quando carregas em «Usar a minha localização» e fica apenas em memória. Não é guardada em localStorage nem incluída na ligação partilhada (#v1=…). Só a app de mapas que escolheres a recebe, se abrires lá a volta toda ou o caminho de regresso."),
             ("Pesquisa de moradas (Nominatim)", "Se escreveres uma terra ou morada, o pedido vai diretamente ao Nominatim do OpenStreetMap (limitado a Portugal, apenas quando submetes). Coordenadas numéricas e ligações do Google Maps são lidas localmente, sem sair do telemóvel."),
+            ("Mapa da volta", "Para desenhar as ruas por baixo da volta, o navegador pede ao nosso servidor (maptiles.ocarroeletrico.com) o mapa da zona, sempre em quadrados inteiros com cerca de 15 km de lado, ou maiores numa volta mais longa. Se a volta tocar em mais do que um quadrado, pede-os todos. Assim, o servidor fica a saber a zona da volta, mas não o ponto de partida nem as paragens. Como em qualquer pedido, recebe também o teu endereço IP. Mais ninguém recebe estes pedidos: o mapa é uma cópia nossa do OpenStreetMap. Se o navegador indicar que a poupança de dados está ligada, ou se usares as cores de alto contraste do sistema, não o pedimos e a volta aparece só em esquema."),
             ("Dados dos postos", "A página lê uma lista pública, sem cookies nem identificação: os sítios que precisam de uma foto ou de uma resposta, no olh'o'posto (olhaoposto.ocarroeletrico.com)."),
             ("Armazenamento local (localStorage)", "Guardamos apenas no teu navegador: o progresso e as paragens da última volta e a app de mapas escolhida (oce.volta), a preferência de tema (cabosolto.theme), o aviso de instalação PWA (cabosolto-install) e a rotação do widget de vizinhos (oce.vizinho.*). Não usamos cookies nem analítica."),
             ("App para Android", "A tua posição exata nunca sai do telemóvel: a app descarrega as listas de postos inteiras e compara-as aí. Para desenhar as ruas no mapa, pede ao nosso servidor (maptiles.ocarroeletrico.com) o mapa da zona, em quadrados com cerca de 15 km de lado. Podes desligar isso em «Mostrar as ruas». A app não tem conta, anúncios nem analítica. O ficheiro de instalação vem do GitHub, e é lá que a app vê, cerca de uma vez por dia, se há uma versão nova."),
@@ -224,10 +226,11 @@ T = {
         "priv_title": "Privacy | Cabo Solto — Caça aos Postos",
         "priv_desc": "How Cabo Solto protects your location: your starting point never leaves your device.",
         "priv_h1": "Privacy",
-        "priv_lead": "Trip planning runs entirely in your browser. Your starting point never reaches our servers.",
+        "priv_lead": "Trip planning runs entirely in your browser. Your starting point never reaches our servers: to draw the map, they only learn the area.",
         "priv_items": [
             ("Location and starting point", "Device location is requested only when you press \"Use my location\" and stays in memory. It is never written to localStorage and never placed in shared links (#v1=…). Only the maps app you choose receives it if you open the full trip or the return leg there."),
             ("Address lookup (Nominatim)", "If you type a town or address, the query goes directly to OpenStreetMap's Nominatim (restricted to Portugal, only on submit). Coordinates and Google Maps links are parsed locally on your device."),
+            ("Trip map", "To draw the streets under the trip, your browser asks our server (maptiles.ocarroeletrico.com) for the map of the area, always in whole squares about 15 km wide, or larger for a longer trip. If the trip touches more than one square, it asks for all of them. So the server learns the area of the trip, but not your starting point or the stops. As with any request, it also gets your IP address. No one else gets these requests: the map is our own copy of OpenStreetMap. If your browser says data saver is on, or you use the system's high contrast colours, we do not ask for it and the trip shows as a sketch only."),
             ("Charger lists", "The page fetches one public list with no cookies or tracking: the places that need a photo or an answer, from olh'o'posto (olhaoposto.ocarroeletrico.com)."),
             ("Local storage (localStorage)", "Stored only in your browser: your last trip stops, checkmarks and chosen maps app (oce.volta), theme preference (cabosolto.theme), PWA install dismissal (cabosolto-install), and sibling widget rotation (oce.vizinho.*). No cookies, no analytics."),
             ("Android app", "Your exact position never leaves your phone: the app downloads the whole charger lists and does the matching there. To draw the streets on the map, it asks our server (maptiles.ocarroeletrico.com) for the map of your area, in squares about 15 km wide. You can turn that off with “Show streets”. The app has no account, ads or analytics. The install file comes from GitHub, and the app checks there about once a day for a new version."),
@@ -660,7 +663,7 @@ def validate_out(out: Path) -> list[str]:
     key_file = out / f"{INDEXNOW_KEY}.txt"
     if key_file.read_text(encoding="utf-8").strip() != INDEXNOW_KEY:
         errs.append(f"{key_file.name}: content must be the IndexNow key")
-    for js_name in ("boot.js", "app.js", "nominatim.js"):
+    for js_name in ("boot.js", "app.js", "nominatim.js", "streets.js"):
         src = (out / js_name).read_text(encoding="utf-8")
         m = banned_js.search(src)
         if m:

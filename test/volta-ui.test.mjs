@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeDom } from './dom.mjs';
 import { mount } from '../volta-ui.js';
+import { tilesFor } from '../site/streets.js';
 
 const START = { lat: 41.157, lon: -8.579 };
 const at = (dy, dx) => [START.lat + dy / 1000, START.lon + dx / 1000];
@@ -12,12 +13,14 @@ const site = (id, dy, dx, over = {}) => ({ id, lat: at(dy, dx)[0], lon: at(dy, d
 const list = (...places) => ({ v: 1, credit: { name: 'Somebody', url: 'https://example.org/map' }, hints: [{ pt: 'Diz o que viste', en: 'Say what you saw' }], places });
 const wait = () => new Promise((r) => setTimeout(r, 0));
 
-function start({ load, geocode = null, hash = '' } = {}) {
+function start({ load, geocode = null, streets = null, wantsStreets, hash = '' } = {}) {
   const dom = makeDom();
   dom.location.hash = hash;
   const volta = mount(dom.root, {
     load: load || (async () => list(site('EDP-PRT-00001', 2, 0))),
     geocode,
+    streets,
+    wantsStreets,
   });
   const find = (text, at = dom.root) => dom.qa('button, a', at).find((e) => e.textContent.trim() === text);
   const submit = async () => {
@@ -210,4 +213,136 @@ test('the app and the site use the same colours', () => {
     const hex = new RegExp(`--v-${a}: #(\\w{6});`).exec(css)[1];
     assert.equal(new RegExp(`val ${b} = Color\\(0xFF(\\w{6})\\)`).exec(app)[1].toUpperCase(), hex.toUpperCase(), a);
   }
+});
+
+const GROUND = { water: [], rivers: [], green: [], roads: [[], [], [[[0.4761, 0.3748, 0.4762, 0.3749]]]], places: [] };
+
+test('the trip is drawn on the streets when they come, asked for once, with their credit', async () => {
+  const asked = [];
+  const d = start({ streets: async (view) => { asked.push(view); return GROUND; } });
+  assert.match(d.q('#volta-p').textContent, /quadrados com cerca de 15 km/);
+  await d.input('41.157, -8.579');
+  await d.submit();
+  await wait();
+  assert.equal(asked.length, 1);
+  // The whole trip is in the view, the start too.
+  const x = (START.lon + 180) / 360;
+  assert.ok(asked[0].x0 < x && asked[0].x1 > x);
+  assert.ok(d.q('.volta-ground') && d.q('.volta-street') && d.q('.volta-route'));
+  assert.deepEqual(d.qa('a', d.q('.volta-sketch')).map((a) => a.getAttribute('href')), ['https://www.openstreetmap.org/copyright', 'https://protomaps.com']);
+  // A mark, another app or another language draws it again: the streets are here.
+  const land = d.q('.volta-ground');
+  await d.find('Feita').dispatch('click');
+  await d.pick('waze');
+  d.volta.setLang('en');
+  await wait();
+  assert.equal(asked.length, 1);
+  assert.match(d.q('.volta-sketch').textContent, /straight/);
+  assert.equal(d.q('.volta-ground'), land);
+});
+
+test('the room around the trip never chooses the blocks: a start by an edge asks for the same', async () => {
+  // In blocks of 2 ** 11 across the world: a stop, and two starts in its block,
+  // the second so close to the edge that the margin of the map goes over it.
+  const place = (x, y) => ({ lon: (x / 2048) * 360 - 180, lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2048))) * 180) / Math.PI });
+  const stop = place(976.97, 768.5);
+  const views = [];
+  for (const x of [976.975, 976.998]) {
+    const from = place(x, 768.5);
+    const d = start({ load: async () => list({ id: 'EDP-PRT-00001', name: 'A', photo: true, ...stop }), streets: async (view) => { views.push(view); return null; } });
+    await d.input(`${from.lat.toFixed(6)}, ${from.lon.toFixed(6)}`);
+    await d.submit();
+  }
+  assert.equal(views.length, 2);
+  assert.deepEqual(tilesFor(views[1].trip), tilesFor(views[0].trip));
+  assert.notDeepEqual(tilesFor(views[1]), tilesFor(views[0]), 'the margin does cross the edge');
+});
+
+test('without the streets the sketch stays, and they are tried again back online', async () => {
+  let offline = true;
+  let asked = 0;
+  const d = start({ streets: async () => { asked++; if (offline) throw new TypeError('offline'); return GROUND; } });
+  await d.input('41.157, -8.579');
+  await d.submit();
+  await wait();
+  assert.ok(d.q('.volta-route') && !d.q('.volta-ground') && !d.qa('a', d.q('.volta-sketch')).length);
+  await d.find('Feita').dispatch('click');
+  assert.equal(asked, 1);
+  offline = false;
+  await d.fireWindow('online');
+  await wait();
+  assert.equal(asked, 2);
+  assert.ok(d.q('.volta-ground'));
+  // A site that brings none says nothing of them.
+  const plain = start();
+  assert.doesNotMatch(plain.q('#volta-p').textContent, /15 km/);
+});
+
+test('streets that come after the trip is gone are not drawn', async () => {
+  let come;
+  const d = start({ streets: () => new Promise((r) => { come = r; }) });
+  await d.input('41.157, -8.579');
+  await d.submit();
+  await d.find('Novo jogo').dispatch('click');
+  come(GROUND);
+  await wait();
+  assert.ok(d.q('form') && !d.q('.volta-ground'));
+});
+
+test('streets that come after a change of language are drawn on the new page', async () => {
+  let come;
+  let asked = 0;
+  const d = start({ streets: () => { asked++; return new Promise((r) => { come = r; }); } });
+  await d.input('41.157, -8.579');
+  await d.submit();
+  d.volta.setLang('en');
+  assert.ok(!d.q('.volta-ground'));
+  come(GROUND);
+  await wait();
+  assert.equal(asked, 1);
+  assert.ok(d.q('.volta-ground'));
+});
+
+test('back online while the streets are still failing: tried once more, not for ever', async () => {
+  const fails = [];
+  const d = start({ streets: () => new Promise((_, no) => { fails.push(no); }) });
+  await d.input('41.157, -8.579');
+  await d.submit();
+  await d.fireWindow('online');
+  assert.equal(fails.length, 1);
+  fails[0](new TypeError('offline'));
+  await wait();
+  assert.equal(fails.length, 2);
+  fails[1](new TypeError('offline'));
+  await wait();
+  assert.equal(fails.length, 2);
+  assert.ok(d.q('.volta-route') && !d.q('.volta-ground'));
+});
+
+test('where the streets are not wanted, they are not asked for, promised or credited', async () => {
+  let asked = 0;
+  const d = start({ streets: async () => { asked++; return GROUND; }, wantsStreets: () => false });
+  assert.doesNotMatch(d.q('#volta-p').textContent, /15 km/);
+  await d.input('41.157, -8.579');
+  await d.submit();
+  // Not even before the first answer could come.
+  assert.equal(d.qa('a', d.q('.volta-sketch')).length, 0);
+  await wait();
+  assert.equal(asked, 0);
+  assert.ok(d.q('.volta-route') && !d.q('.volta-ground'));
+});
+
+test('the same trip again, after the streets failed, asks for them again', async () => {
+  let asked = 0;
+  const d = start({ streets: async () => { if (!asked++) throw new Error('HTTP 503'); return GROUND; } });
+  await d.input('41.157, -8.579');
+  await d.submit();
+  await wait();
+  assert.ok(!d.q('.volta-ground'));
+  await d.find('Novo jogo').dispatch('click');
+  await d.input('41.157, -8.579');
+  await d.submit();
+  await wait();
+  assert.equal(asked, 2);
+  assert.ok(d.q('.volta-ground'));
 });
