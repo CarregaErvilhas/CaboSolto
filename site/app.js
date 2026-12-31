@@ -2,6 +2,7 @@
 // and, on the game page, mounting volta-ui.js with Nominatim geocoding.
 import { mount } from './volta-ui.js';
 import { findPlace } from './nominatim.js';
+import { streets } from './streets.js';
 
 const themeApi = window.CABOSOLTO_THEME;
 const themeButtons = Array.from(document.querySelectorAll('[data-theme-choice]'));
@@ -36,6 +37,8 @@ if (root) {
   let lookup = 0;
   mount(root, {
     lang,
+    // A megabyte or so in a city: not for whoever saves data.
+    streets: async (view) => (navigator.connection?.saveData ? null : streets(view)),
     geocode: (text, qLang) => {
       const mine = ++lookup;
       return findPlace(text, { lang: qLang, current: () => mine === lookup });

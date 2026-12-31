@@ -54,8 +54,26 @@
 .volta-form > .volta-primary { min-height: 56px; font-size: 1.125rem; }
 .volta-head { display: grid; gap: .5rem; }
 .volta-sketch:empty { display: none; }
-.volta-map { display: block; width: 100%; max-width: 34rem; height: auto; }
+.volta-sketch { display: grid; gap: .5rem; max-width: 40rem; }
+.volta-map { display: block; width: 100%; height: auto; border-radius: 14px; overflow: hidden; }
 .volta-map polyline { fill: none; stroke: var(--v-ctl); stroke-width: 2; stroke-linejoin: round; }
+/* The streets under it. A site gives its own colours for each theme. */
+.volta-land { fill: var(--map-land, #E6E9E2); }
+.volta-green { fill: var(--map-green, #CFE3C4); fill-rule: evenodd; }
+.volta-water { fill: var(--map-water, #A9D3E5); fill-rule: evenodd; }
+.volta-ground :is(.volta-river, .volta-street, .volta-road, .volta-highway) { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.volta-river { stroke: var(--map-water, #A9D3E5); stroke-width: 1.5; }
+.volta-street { stroke: var(--map-street, #FFFFFF); stroke-width: 1.1; }
+.volta-road { stroke: var(--map-road, #B9C0C6); stroke-width: 2; }
+.volta-highway { stroke: var(--map-highway, #8E99A3); stroke-width: 3; }
+.volta-near .volta-street { stroke-width: 2.6; }
+.volta-near .volta-road { stroke-width: 4; }
+.volta-near .volta-highway { stroke-width: 5; }
+.volta-name { fill: var(--map-name, #334155); stroke: var(--map-land, #E6E9E2); stroke-width: 3; paint-order: stroke; stroke-linejoin: round; font-size: 11px; font-weight: 600; }
+.volta-name-city { font-size: 14px; font-weight: 800; }
+/* Dashed: the way as the crow flies, not along the streets. */
+.volta-real .volta-under { stroke: var(--v-card); stroke-width: 6; stroke-linecap: round; }
+.volta-real .volta-route { stroke: var(--v-accent); stroke-width: 3; stroke-dasharray: 7 5; }
 .volta-dot rect { fill: var(--v-card); stroke: var(--v-fg); stroke-width: 1.5; }
 .volta-dot text { fill: var(--v-fg); font-size: 12px; font-weight: 700; }
 .volta-dot.volta-is-photo rect { fill: var(--v-photo); stroke: var(--v-on-photo); }
@@ -114,7 +132,15 @@
 .volta-foot { display: grid; gap: 1rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--v-line); }
 .volta-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .volta-status { margin-block-start: 1rem; font-weight: 700; }
+@media (prefers-contrast: more) {
+  .volta-street { stroke: var(--map-road, #B9C0C6); }
+  .volta-road { stroke: var(--map-highway, #8E99A3); }
+  .volta-highway, .volta-map polyline { stroke: var(--v-fg); }
+  .volta-name { fill: var(--v-fg); }
+}
+/* Back to the sketch, on the page's own colours. */
 @media (forced-colors: active) {
+  .volta-ground, .volta-names, .volta-under { display: none; }
   .volta-choice input:checked + label, .volta-btn.volta-primary { outline: 2px solid Highlight; }
 }
 .volta-how { display: grid; gap: .75rem; max-width: 40rem; margin-block-start: 2.5rem; }
