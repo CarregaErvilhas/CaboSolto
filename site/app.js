@@ -37,8 +37,10 @@ if (root) {
   let lookup = 0;
   mount(root, {
     lang,
-    // A megabyte or so in a city: not for whoever saves data.
-    streets: async (view) => (navigator.connection?.saveData ? null : streets(view)),
+    // A megabyte or so in a city: not for whoever saves data, nor where the page
+    // shows the sketch only (forced colours, volta.css).
+    streets,
+    wantsStreets: () => !navigator.connection?.saveData && !matchMedia('(forced-colors: active)').matches,
     geocode: (text, qLang) => {
       const mine = ++lookup;
       return findPlace(text, { lang: qLang, current: () => mine === lookup });

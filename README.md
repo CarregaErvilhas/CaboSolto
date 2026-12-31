@@ -10,7 +10,7 @@
 | Path | What | Used by |
 | --- | --- | --- |
 | `volta.js` | Pure ES-module engine (no DOM, no network, no storage): reading the list of missions, route planning, link encoding/decoding, maps links, and MCP answer formatting | This site, `OlhaOPosto` MCP, `ohmigo-mcp` |
-| `volta-ui.js` | Page widget (`mount(root, { lang, geocode, streets, load })`): form, the trip on the map, stop-by-stop list, map-app selector, progress marks, and shareable `#v1=...` links | This site |
+| `volta-ui.js` | Page widget (`mount(root, { lang, geocode, streets, wantsStreets, load })`): form, the trip on the map, stop-by-stop list, map-app selector, progress marks, and shareable `#v1=...` links | This site |
 | `volta.css` | Styles for `volta-ui.js`, using theme CSS custom properties | This site |
 | `site/` | Static site assets (`site.css`, `boot.js`, `app.js`, `nominatim.js`, `streets.js`, `site.webmanifest`, `CNAME`, `robots.txt`, `llms.txt`, the `og-*.png` link-preview images, the `android-*.webp` screenshots of the app and the IndexNow key file) | GitHub Pages build |
 | `scripts/build-site.py` | Stdlib-only static site generator (builds PT/EN pages, the Android app's install page (`/android/`), group page from `brand/group.json`, `sitemap.xml`, and validates strict CSP) | CI and Pages deploy |
@@ -43,7 +43,7 @@ olh'o'posto's [`GET /api/v1/missions`](https://olhaoposto.ocarroeletrico.com/api
 `site/streets.js` reads roads, water, green areas and place names from the group's own basemap (`maptiles.ocarroeletrico.com`, one PMTiles file made by Postos PT from OpenStreetMap and Protomaps), and `volta-ui.js` draws them in the SVG of the trip. There is no map library: it is the web's version of the Android app's `Streets.kt`. No one outside the group gets a request, so OpenStreetMap's tile usage policy does not apply; its credit does, and is under the map.
 
 - **Asked for by area.** Whole blocks about 15 km wide, or wider for a longer trip, so the server cannot tell where in them the trip starts. A trip across an edge asks for both sides, as in the Android app, which says that it is near that edge. How much detail also depends only on the blocks. A trip within one or two of them costs 1 to 2.4 MB in Lisbon or Porto, elsewhere far less.
-- **Without them, the sketch.** Offline, with data saver on (where the browser says so) or in an old browser, the trip shows as it did before. The streets are tried again when the connection comes back.
+- **Without them, the sketch.** Offline, in an old browser or out of the file's area, the trip shows as it did before. With data saver on (where the browser says so) or in forced colours, they are not even asked for. The streets are tried again when the connection comes back.
 - **Straight lines.** The way between stops is as the crow flies, and the page says so. The maps app finds the way.
 
 ## How MCP consumers use `volta.js`

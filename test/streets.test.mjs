@@ -37,17 +37,18 @@ const index = (entries) => {
   const ids = entries.map((e, i) => e.id - (i ? entries[i - 1].id : 0));
   return gzipSync(Uint8Array.from([entries.length, ...ids, ...entries.map((e) => e.run), ...entries.map((e) => e.length), ...entries.map((e) => e.from + 1)].flatMap(varint)));
 };
-/** One tile everywhere, but in another place of the file for each zoom, through a leaf index. */
-function country(tile) {
+/** One tile everywhere, but in another place of the file for each zoom, through a
+ * leaf index. `from`: the first zoom it has; `rootAt`: where its root index is. */
+function country(tile, { from = 0, rootAt = 127 } = {}) {
   const one = gzipSync(Uint8Array.from(tile));
   const zooms = Array.from({ length: 15 }, (_, z) => z);
   const bytes = Buffer.concat(zooms.map(() => one));
-  const leaf = index(zooms.map((z) => ({ id: (4 ** z - 1) / 3, run: 4 ** z, length: one.length, from: z * one.length })));
+  const leaf = index(zooms.slice(from).map((z) => ({ id: (4 ** z - 1) / 3, run: 4 ** z, length: one.length, from: z * one.length })));
   const root = index([{ id: 0, run: 0, length: leaf.length, from: 0 }]);
   const file = Buffer.alloc(20000 + bytes.length);
   file.write('PMTiles'); file[7] = 3; file[97] = 2; file[98] = 2;
-  for (const [at, v] of [[8, 127], [16, root.length], [40, 18000], [56, 20000]]) file.writeBigUInt64LE(BigInt(v), at);
-  root.copy(file, 127); leaf.copy(file, 18000); bytes.copy(file, 20000);
+  for (const [at, v] of [[8, rootAt], [16, root.length], [40, 18000], [56, 20000]]) file.writeBigUInt64LE(BigInt(v), at);
+  root.copy(file, rootAt); leaf.copy(file, 18000); bytes.copy(file, 20000);
   return file;
 }
 function server(file, { ranges = true, name = 'pt.pmtiles' } = {}) {
@@ -162,4 +163,13 @@ test('streets: throws rather than draw something else, or download the country',
   await assert.rejects(streets(view, server(Buffer.alloc(20000))), /Not the map/);
   await assert.rejects(streets(view, { get: async () => { throw new TypeError('offline'); } }), /offline/);
   await assert.rejects(streets(view, { get: async () => new Response('', { status: 503 }) }), /HTTP 503/);
+});
+
+test('streets: a root index past the first 16 KB is asked for, and nothing to draw is null', async () => {
+  const view = around(41.157, -8.62, 3);
+  const s = server(country(TILE, { rootAt: 17000 }));
+  assert.ok((await streets(view, s)).roads[0].length);
+  assert.equal(s.asked.filter(([, range]) => range?.startsWith('bytes=17000-')).length, 1);
+  // A file that starts closer than this trip needs: out of what it covers.
+  assert.equal(await streets(view, server(country(TILE, { from: 14 }))), null);
 });

@@ -8,7 +8,8 @@
 // Options: lang ('pt' or 'en'); geocode, an async (text, lang) => {lat, lon,
 // name} or null for sites that can look a place up; streets, an async view =>
 // what to draw under the trip (site/streets.js), or null for just the sketch;
-// load, to bring the list from elsewhere (tests).
+// wantsStreets, whether to ask for them now; load, to bring the list from
+// elsewhere (tests).
 //
 // The start stays in memory: it is never stored, sent or put in the link. Whoever
 // brings the streets asks for them by area, never by position. The
@@ -110,7 +111,7 @@ function writeStore(value) {
 }
 
 export function mount(root, {
-  lang = 'pt', geocode = null, streets = null, load = download,
+  lang = 'pt', geocode = null, streets = null, wantsStreets = () => true, load = download,
 } = {}) {
   let t = T[lang] || T.pt;
   let code = T[lang] ? lang : 'pt';
@@ -259,7 +260,7 @@ export function mount(root, {
     },
     el('fieldset', {}, el('legend', {}, t.start), locate, ok,
       el('label', { for: 'volta-from' }, geocode ? t.orPlace : t.or), place, error,
-      el('p', { class: 'volta-small', id: 'volta-p' }, geocode ? t.privateGeo : t.private, streets ? ` ${t.privateArea}` : null)),
+      el('p', { class: 'volta-small', id: 'volta-p' }, geocode ? t.privateGeo : t.private, streets && wantsStreets() ? ` ${t.privateArea}` : null)),
     radios('mode', t.how, [['foot', t.foot], ['micro', t.micro], ['car', t.car]], form.mode, (v) => { form.mode = v; }),
     radios('minutes', t.time, TIMES.map((m) => [m, span(m)]), form.minutes, (v) => { form.minutes = v; }),
     el('details', { open: !!form.km }, el('summary', {}, t.limit),
@@ -340,10 +341,10 @@ export function mount(root, {
       if (!at) { map.replaceChildren(); return; }
       const key = [at.x0, at.y0, at.x1, at.y1].join();
       if (ground?.key !== key) {
-        const mine = { key, base: null, coming: !!streets };
+        const mine = { key, base: null, coming: !!streets && wantsStreets() };
         ground = mine;
         // Without them (offline, data saver) the sketch is all there is.
-        if (streets) {
+        if (mine.coming) {
           streets(at).then((base) => { mine.base = base; }, () => { mine.failed = true; }).then(() => {
             mine.coming = false;
             // The trip may have gone, or changed, while they came.
@@ -413,7 +414,7 @@ export function mount(root, {
   }
 
   function leave() {
-    trip = null; marks = {}; run++;
+    trip = null; marks = {}; run++; ground = null;
     keep();
     history.replaceState(null, '', location.pathname + location.search);
     say('');
@@ -525,7 +526,7 @@ export function mount(root, {
 
   // The form, with no trip behind it: one still loading must not come back.
   function noTrip() {
-    trip = null; marks = {}; run++;
+    trip = null; marks = {}; run++; ground = null;
     say('');
     drawForm();
   }

@@ -162,7 +162,7 @@ export function readTile(bytes, tile, view, base) {
 
 /**
  * What there is to draw in a view: { water, rivers, green, roads: [motorways, main
- * roads, streets], places }, or it throws (offline, no such file, an old browser).
+ * roads, streets], places }, null where the file has nothing, or it throws (offline, no such file, an old browser).
  */
 export async function streets(view, { get = fetch } = {}) {
   const ask = async (url, init) => {
@@ -183,7 +183,8 @@ export async function streets(view, { get = fetch } = {}) {
     return new Uint8Array(await res.arrayBuffer());
   };
 
-  // PMTiles 3, with its index and its tiles in gzip. The root index is in the first 16 KB.
+  // PMTiles 3, with its index and its tiles in gzip. The root index is in the
+  // first 16 KB, as the format asks; one more request if it ever is not.
   const first = await read(0, 16384);
   const header = new DataView(first.buffer, first.byteOffset, 127);
   const long = (at) => Number(header.getBigUint64(at, true));
@@ -199,7 +200,8 @@ export async function streets(view, { get = fetch } = {}) {
     entries.forEach((e, i) => { const at = p.varint(); e.from = at || !i ? at - 1 : entries[i - 1].from + entries[i - 1].length; });
     return entries;
   };
-  const root = await index(first.subarray(long(8), long(8) + long(16)));
+  const [rootAt, rootLength] = [long(8), long(16)];
+  const root = await index(rootAt + rootLength <= first.length ? first.subarray(rootAt, rootAt + rootLength) : await read(rootAt, rootLength));
   const leaves = new Map();
   const find = async (id) => {
     let entries = root;
@@ -218,6 +220,8 @@ export async function streets(view, { get = fetch } = {}) {
     const e = await find(tileId(tile));
     if (e) found.push({ tile, from: e.from, length: e.length });
   }
+  // Out of the country's file: nothing to draw, not an empty map.
+  if (!found.length) return null;
   // Neighbours on the map are together in the file: one request for what is.
   const pieces = [];
   for (const { from, length } of found.toSorted((a, b) => a.from - b.from)) {

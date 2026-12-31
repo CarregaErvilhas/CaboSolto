@@ -12,13 +12,14 @@ const site = (id, dy, dx, over = {}) => ({ id, lat: at(dy, dx)[0], lon: at(dy, d
 const list = (...places) => ({ v: 1, credit: { name: 'Somebody', url: 'https://example.org/map' }, hints: [{ pt: 'Diz o que viste', en: 'Say what you saw' }], places });
 const wait = () => new Promise((r) => setTimeout(r, 0));
 
-function start({ load, geocode = null, streets = null, hash = '' } = {}) {
+function start({ load, geocode = null, streets = null, wantsStreets, hash = '' } = {}) {
   const dom = makeDom();
   dom.location.hash = hash;
   const volta = mount(dom.root, {
     load: load || (async () => list(site('EDP-PRT-00001', 2, 0))),
     geocode,
     streets,
+    wantsStreets,
   });
   const find = (text, at = dom.root) => dom.qa('button, a', at).find((e) => e.textContent.trim() === text);
   const submit = async () => {
@@ -298,4 +299,32 @@ test('back online while the streets are still failing: tried once more, not for 
   await wait();
   assert.equal(fails.length, 2);
   assert.ok(d.q('.volta-route') && !d.q('.volta-ground'));
+});
+
+test('where the streets are not wanted, they are not asked for, promised or credited', async () => {
+  let asked = 0;
+  const d = start({ streets: async () => { asked++; return GROUND; }, wantsStreets: () => false });
+  assert.doesNotMatch(d.q('#volta-p').textContent, /15 km/);
+  await d.input('41.157, -8.579');
+  await d.submit();
+  // Not even before the first answer could come.
+  assert.equal(d.qa('a', d.q('.volta-sketch')).length, 0);
+  await wait();
+  assert.equal(asked, 0);
+  assert.ok(d.q('.volta-route') && !d.q('.volta-ground'));
+});
+
+test('the same trip again, after the streets failed, asks for them again', async () => {
+  let asked = 0;
+  const d = start({ streets: async () => { if (!asked++) throw new Error('HTTP 503'); return GROUND; } });
+  await d.input('41.157, -8.579');
+  await d.submit();
+  await wait();
+  assert.ok(!d.q('.volta-ground'));
+  await d.find('Novo jogo').dispatch('click');
+  await d.input('41.157, -8.579');
+  await d.submit();
+  await wait();
+  assert.equal(asked, 2);
+  assert.ok(d.q('.volta-ground'));
 });
