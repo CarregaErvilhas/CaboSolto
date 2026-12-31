@@ -6,8 +6,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /** Postos PT's main roads and towns, from OpenStreetMap: one file for the whole country. */
@@ -77,3 +79,19 @@ class Centre(val lat: Double, val lon: Double) {
     /** 0 north, 1 north-east, 2 east... 7 north-west. */
     fun compass(lat: Double, lon: Double) = (Math.toDegrees(atan2(east(lon), north(lat))) / 45).roundToInt().mod(8)
 }
+
+/**
+ * The radius to settle on when the fingers let go, [zoom] times closer than [from]: the nearest
+ * of [radii] by proportion. A clear pinch always moves at least one step, however far the next is.
+ */
+fun radiusAfter(from: Int, zoom: Double, radii: List<Int>): Int {
+    val nearest = radii.minBy { abs(ln(it * zoom / from)) }
+    if (nearest != from) return nearest
+    return when {
+        zoom >= CLEAR_PINCH -> radii.lastOrNull { it < from }
+        zoom <= 1 / CLEAR_PINCH -> radii.firstOrNull { it > from }
+        else -> null
+    } ?: from
+}
+
+private const val CLEAR_PINCH = 1.2

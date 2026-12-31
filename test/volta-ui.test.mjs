@@ -189,3 +189,25 @@ test('ui: geocoding a place, the location button and their errors', async () => 
   await d.submit();
   assert.ok(d.q('.volta-stop'));
 });
+
+test('a stop shows in colour what it needs, with a key, and has a button for each thing', async () => {
+  const ask = (id) => ({ id, text: ['?'] });
+  const { q, qa, find } = start({
+    hash: '#v1=foot;PPP,AAA,BBB,NNN',
+    load: async () => list(site('PPP', 2, 0), site('AAA', 4, 0, { photo: undefined, asks: [ask('AAA')] }), site('BBB', 6, 0, { asks: [ask('BBB')] }), site('NNN', 8, 0, { photo: undefined })),
+  });
+  await wait();
+  assert.deepEqual(qa('.volta-mark').map((e) => /volta-is-(\w+)/.exec(e.className || e.getAttribute('class'))?.[1]), ['photo', 'answer', 'both', undefined]);
+  assert.equal(qa('li', q('.volta-legend')).length, 3);
+  assert.ok(find('Enviar foto') && find('Responder'));
+});
+
+test('the app and the site use the same colours', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const css = read('volta.css');
+  const app = read('android/app/src/main/kotlin/com/ocarroeletrico/cabosolto/Theme.kt');
+  for (const [a, b] of [['photo', 'photo'], ['on-photo', 'onPhoto'], ['answer', 'answer'], ['on-answer', 'onAnswer']]) {
+    const hex = new RegExp(`--v-${a}: #(\\w{6});`).exec(css)[1];
+    assert.equal(new RegExp(`val ${b} = Color\\(0xFF(\\w{6})\\)`).exec(app)[1].toUpperCase(), hex.toUpperCase(), a);
+  }
+});

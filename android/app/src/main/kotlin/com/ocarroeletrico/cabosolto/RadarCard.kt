@@ -3,6 +3,9 @@ package com.ocarroeletrico.cabosolto
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +17,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,9 +45,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -79,8 +87,10 @@ import com.ocarroeletrico.core.Place
 import com.ocarroeletrico.core.Road
 import com.ocarroeletrico.core.STREETS_M
 import com.ocarroeletrico.core.Streets
+import com.ocarroeletrico.core.answerLinks
 import com.ocarroeletrico.core.linksFor
 import com.ocarroeletrico.core.metresBetween
+import com.ocarroeletrico.core.radiusAfter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
@@ -90,7 +100,8 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
-val RADII_KM = listOf(1, 2, 5, 10, 20, 50)
+/** In metres. */
+val RADII = listOf(200, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000)
 private const val STALE_MS = 2 * 60_000L
 private const val RETRY_MS = 30_000L
 private const val MAX_RETRY_MS = 10 * 60_000L
@@ -140,7 +151,7 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val base by produceState<BaseMap?>(null) { lifecycle.untilDone { context.app.feed.baseMap().also { value = it } != null } }
     val engine = remember(places.list) { AlertEngine(places.list) }
-    val metres = settings.mapKm * 1000.0
+    val metres = settings.mapMetres.toDouble()
     val close = metres <= STREETS_M
     val tiles = remember(fix?.lat, fix?.lon, metres, settings.streets) {
         if (fix != null && close && settings.streets) Streets.tiles(fix.lat, fix.lon, metres) else emptySet()
@@ -164,7 +175,7 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
         else -> {
             var chosen by rememberSaveable { mutableStateOf<String?>(null) }
             val shown = s.places.firstOrNull { it.first.id == chosen } ?: s.nearest
-            val radius = stringResource(R.string.kilometres, (s.metres / 1000).toInt())
+            val radius = distance(context, s.metres)
             val count = if (places.list.isEmpty()) stringResource(if (places.failed) R.string.data_error else R.string.data_loading)
             else if (s.places.isEmpty()) stringResource(R.string.map_none, radius)
             else pluralStringResource(R.plurals.map_count, s.places.size, s.places.size, radius)
@@ -175,14 +186,16 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
                 return true
             }
             val steps = listOf(stringResource(R.string.map_next) to 1, stringResource(R.string.map_previous) to -1).map { (label, by) -> CustomAccessibilityAction(label) { step(by) } }
-            Radar(s, shown?.first?.id, count, steps) { chosen = it }
+            Radar(s, settings.mapMetres, shown?.first?.id, count, steps, onRadius = { to -> change { it.copy(mapMetres = to) } }) { chosen = it }
             Text(count, style = MaterialTheme.typography.titleMedium)
+            if (s.places.isNotEmpty()) Legend()
             if (shown != null) Shown(s, shown, isNearest = shown.first.id == s.nearest?.first?.id)
             if (s.places.size > 1) Text(stringResource(R.string.map_tap), style = MaterialTheme.typography.bodySmall, color = muted)
+            Text(stringResource(R.string.map_pinch), style = MaterialTheme.typography.bodySmall, color = muted)
         }
     }
-    Bar(R.string.map_radius, stringResource(R.string.kilometres, settings.mapKm), RADII_KM.indexOf(settings.mapKm).coerceAtLeast(0), RADII_KM.indices) { i ->
-        change { it.copy(mapKm = RADII_KM[i]) }
+    Bar(R.string.map_radius, distance(context, metres), RADII.indexOf(settings.mapMetres).coerceAtLeast(0), RADII.indices) { i ->
+        change { it.copy(mapMetres = RADII[i]) }
     }
     if (close) {
         Toggle(R.string.map_streets, settings.streets) { on -> change { it.copy(streets = on) } }
@@ -204,21 +217,53 @@ private fun Shown(s: Scene, shown: Pair<Place, Double>, isNearest: Boolean) {
     val context = LocalContext.current
     val (place, away) = shown
     val links = remember(place.id) { linksFor(place.id, Alerts.english(context)) }
+    val answers = remember(place) { answerLinks(place.asks.map { it.id }, Alerts.english(context)) }
     val others = s.places.count { (p, _) -> p.id != place.id && metresBetween(p.lat, p.lon, place.lat, place.lon) <= AlertEngine.SAME_SPOT_M }
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { context.go(Alerts.open(links.page)) }) {
-        if (isNearest) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(12.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-            Text(stringResource(R.string.map_nearest), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        }
+        if (isNearest) Text(stringResource(R.string.map_nearest), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         Text(place.title(context), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.map_where, distance(context, away), stringArrayResource(R.array.compass)[s.centre.compass(place.lat, place.lon)]))
         Text(place.wants(context, others))
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Photos are for when the car has stopped.
-        if (place.photo && (s.fix.speed ?: 0.0) < AlertEngine.MOVING_MPS) Button({ context.go(Alerts.open(links.photo)) }) { Text(stringResource(R.string.send_photo)) }
+        // Photos and answers are for when the car has stopped.
+        if ((s.fix.speed ?: 0.0) < AlertEngine.MOVING_MPS) {
+            SendButtons(if (place.photo) links.photo else null, answers)
+        }
         FilledTonalButton({ context.go(Alerts.navigate(place.lat, place.lon, place.title(context))) }) { Text(stringResource(R.string.navigate)) }
     }
+}
+
+/** In the colour of what each one sends. As on the site, one for each question, numbered when there are more. */
+@Composable
+fun SendButtons(photo: String?, answers: List<String>) {
+    val context = LocalContext.current
+    if (photo != null) Button({ context.go(Alerts.open(photo)) }, colors = ButtonDefaults.buttonColors(NeedColours.photo, NeedColours.onPhoto)) {
+        Text(stringResource(R.string.send_photo))
+    }
+    answers.forEachIndexed { i, link ->
+        Button({ context.go(Alerts.open(link)) }, colors = ButtonDefaults.buttonColors(NeedColours.answer, NeedColours.onAnswer)) {
+            Text(stringResource(R.string.answer) + if (answers.size > 1) " ${i + 1}" else "")
+        }
+    }
+}
+
+/** What each colour on the map asks for. */
+@Composable
+private fun Legend() = FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    for ((text, photo, answer) in listOf(Triple(R.string.legend_photo, true, false), Triple(R.string.legend_answer, false, true), Triple(R.string.legend_both, true, true))) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(14.dp)) { need(center, 6.dp.toPx(), photo, answer) }
+            Text(stringResource(text), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Amber for a photo, violet for an answer, and amber inside violet for both. */
+private fun DrawScope.need(at: Offset, r: Float, photo: Boolean, answer: Boolean) {
+    drawCircle(if (answer) NeedColours.answer else NeedColours.photo, r, at)
+    if (photo && answer) drawCircle(NeedColours.photo, r - 3.dp.toPx(), at)
+    drawCircle(NeedColours.onPhoto, r, at, style = Stroke(1.dp.toPx()))
 }
 
 /** Everything the picture of the map depends on. */
@@ -230,9 +275,9 @@ private data class Sheet(
 /** The map as an image, with the chargers that go on top of it. */
 private class Picture(val scene: Scene, val marks: List<Mark>, val image: ImageBitmap)
 
-/** North is up. The person is in the middle, and the outer ring is the radius. */
+/** North is up. The person is in the middle, and the outer ring is the radius, [metres], which two fingers change. */
 @Composable
-private fun Radar(scene: Scene, shown: String?, description: String, steps: List<CustomAccessibilityAction>, onChoose: (String?) -> Unit) {
+private fun Radar(scene: Scene, metres: Int, shown: String?, description: String, steps: List<CustomAccessibilityAction>, onRadius: (Int) -> Unit, onChoose: (String?) -> Unit) {
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
     val colours = MaterialTheme.colorScheme
@@ -240,6 +285,13 @@ private fun Radar(scene: Scene, shown: String?, description: String, steps: List
     val ground = mapColours
     val current by rememberUpdatedState(shown)
     val choose by rememberUpdatedState(onChoose)
+    val radius by rememberUpdatedState(metres)
+    val settle by rememberUpdatedState(onRadius)
+    // The radius under the fingers, and then the one they settled on until [metres] is that one.
+    var pinched by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(metres) { pinched = null }
+    // The picture there is, stretched to the radius wanted, until the one for it is drawn.
+    fun stretch(p: Picture) = p.scene.metres.toFloat() / (pinched ?: radius.toFloat())
     var side by remember { mutableIntStateOf(0) }
     val sheet by rememberUpdatedState(Sheet(
         scene, side, ground, colours, type, LocalDensity.current, LocalFontFamilyResolver.current,
@@ -254,15 +306,40 @@ private fun Radar(scene: Scene, shown: String?, description: String, steps: List
         Modifier.fillMaxWidth().onSizeChanged { side = it.width }.aspectRatio(1f).clip(CircleShape).background(ground.land)
             .semantics { contentDescription = description; customActions = steps }
             .pointerInput(Unit) {
+                awaitEachGesture {
+                    // Before the list the map is in, and the taps: one finger still scrolls.
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var pinching = false
+                    var settled: Int? = null
+                    try {
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.changes.count { it.pressed } > 1) {
+                                pinching = true
+                                pinched = ((pinched ?: radius.toFloat()) / event.calculateZoom()).coerceIn(RADII.first() / 1.2f, RADII.last() * 1.2f)
+                            }
+                            if (pinching) event.changes.forEach { it.consume() }
+                        } while (event.changes.any { it.pressed })
+                        if (pinching) settled = radiusAfter(radius, radius / (pinched ?: radius.toFloat()).toDouble(), RADII).takeIf { it != radius }
+                    } finally {
+                        pinched = settled?.toFloat()
+                    }
+                    settled?.let(settle)
+                }
+            }
+            .pointerInput(Unit) {
                 detectTapGestures { tap ->
-                    val mark = picture?.marks.orEmpty().minByOrNull { (it.at - tap).getDistance() }?.takeIf { (it.at - tap).getDistance() <= 24.dp.toPx() }
+                    val middle = Offset(size.width / 2f, size.height / 2f)
+                    val away = { mark: Mark -> (middle + (mark.at - middle) * (picture?.let(::stretch) ?: 1f) - tap).getDistance() }
+                    val mark = picture?.marks.orEmpty().minByOrNull(away)?.takeIf { away(it) <= 24.dp.toPx() }
                     // Another tap on the same mark goes on to the next place in it.
                     choose(mark?.places?.let { it[(it.indexOfFirst { p -> p.id == current } + 1) % it.size].id })
                 }
             },
     ) {
         val p = picture ?: return@Canvas
-        drawImage(p.image)
+        val stretch = stretch(p)
+        scale(stretch) { drawImage(p.image) }
         // The person goes under the chargers: standing at one, that is the one to see.
         drawCircle(colours.surfaceContainerLowest, 10.dp.toPx())
         val bearing = p.scene.fix.bearing?.takeIf { (p.scene.fix.speed ?: 0.0) >= 1 }
@@ -276,14 +353,14 @@ private fun Radar(scene: Scene, shown: String?, description: String, steps: List
         }
         // The nearest one last, on top of the others.
         for (mark in p.marks.asReversed()) {
-            val near = mark === p.marks.first()
             val r = mark.radius.toPx()
-            drawCircle(if (near) colours.primary else colours.tertiaryContainer, r, mark.at)
-            drawCircle(if (near) colours.surfaceContainerLowest else colours.onTertiaryContainer, r, mark.at, style = Stroke(1.dp.toPx()))
-            if (mark.places.any { it.id == shown }) drawCircle(colours.onSurface, r + 4.dp.toPx(), mark.at, style = Stroke(2.5.dp.toPx()))
+            val at = center + (mark.at - center) * stretch
+            val photo = mark.places.any { it.photo }
+            need(at, r, photo, mark.places.any { it.asks.isNotEmpty() })
+            if (mark.places.any { it.id == shown }) drawCircle(colours.onSurface, r + 4.dp.toPx(), at, style = Stroke(2.5.dp.toPx()))
             if (mark.places.size > 1) {
                 val text = measurer.measure("${mark.places.size}", type.labelMedium.copy(fontWeight = FontWeight(800)))
-                drawText(text, if (near) colours.onPrimary else colours.onTertiaryContainer, mark.at - Offset(text.size.width / 2f, text.size.height / 2f))
+                drawText(text, if (photo) NeedColours.onPhoto else NeedColours.onAnswer, at - Offset(text.size.width / 2f, text.size.height / 2f))
             }
         }
     }

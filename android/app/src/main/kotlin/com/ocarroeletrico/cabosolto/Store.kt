@@ -10,12 +10,12 @@ import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** What the person chose. [always]: trip mode stays on, and comes back after a restart. [mapKm]: how far the map shows. [streets]: fetch them, close up. */
-data class Settings(val alerts: AlertSettings = AlertSettings(), val car: Boolean = true, val always: Boolean = false, val mapKm: Int = 5, val streets: Boolean = true)
+/** What the person chose. [always]: trip mode stays on, and comes back after a restart. [mapMetres]: how far the map shows. [streets]: fetch them, close up. */
+data class Settings(val alerts: AlertSettings = AlertSettings(), val car: Boolean = true, val always: Boolean = false, val mapMetres: Int = 5_000, val streets: Boolean = true)
 
-/** An alert as it was given, kept for when the person stops. */
+/** An alert as it was given, kept for when the person stops. [asks]: the ids of its questions. */
 data class Given(
-    val id: String, val name: String, val text: String, val photo: Boolean,
+    val id: String, val name: String, val text: String, val photo: Boolean, val asks: List<String>,
     val lat: Double, val lon: Double, val timeMs: Long,
 )
 
@@ -40,7 +40,7 @@ class Store(context: Context) {
             putBoolean("maybes", s.alerts.maybes)
             putBoolean("car", s.car)
             putBoolean("always", s.always)
-            putInt("mapKm", s.mapKm)
+            putInt("mapMetres", s.mapMetres)
             putBoolean("streets", s.streets)
         }
     }
@@ -76,7 +76,8 @@ class Store(context: Context) {
             ),
             car = prefs.getBoolean("car", true),
             always = prefs.getBoolean("always", false),
-            mapKm = prefs.getInt("mapKm", 5),
+            // Before 0.6.0 it was kept in whole kilometres.
+            mapMetres = prefs.getInt("mapMetres", prefs.getInt("mapKm", 5) * 1000),
             streets = prefs.getBoolean("streets", true),
         )
     }
@@ -84,14 +85,17 @@ class Store(context: Context) {
     private fun readGiven(): List<Given> = JSONArray(prefs.getString("given", "[]")!!).let { a ->
         List(a.length()) { i ->
             a.getJSONObject(i).run {
-                Given(getString("id"), getString("name"), getString("text"), getBoolean("photo"), getDouble("lat"), getDouble("lon"), getLong("t"))
+                Given(getString("id"), getString("name"), getString("text"), getBoolean("photo"),
+                    // Those kept by a version before 0.6.0 have none.
+                    optJSONArray("asks")?.let { ids -> List(ids.length(), ids::getString) }.orEmpty(),
+                    getDouble("lat"), getDouble("lon"), getLong("t"))
             }
         }
     }
 
     private fun writeGiven() = prefs.edit {
         putString("given", JSONArray(_given.value.map {
-            JSONObject().put("id", it.id).put("name", it.name).put("text", it.text).put("photo", it.photo)
+            JSONObject().put("id", it.id).put("name", it.name).put("text", it.text).put("photo", it.photo).put("asks", JSONArray(it.asks))
                 .put("lat", it.lat).put("lon", it.lon).put("t", it.timeMs)
         }).toString())
     }

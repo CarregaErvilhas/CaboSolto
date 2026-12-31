@@ -49,6 +49,14 @@ private val Dark = darkColorScheme(
     error = Color(0xFFFFB4AB), errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
 )
 
+/** What a charger needs, by colour, in both themes. The same as --v-photo and --v-answer in volta.css: a test compares them. */
+object NeedColours {
+    val photo = Color(0xFFF2B33D)
+    val onPhoto = Color(0xFF0F172A)
+    val answer = Color(0xFF7C5CE0)
+    val onAnswer = Color(0xFFFFFFFF)
+}
+
 /** What the chargers are drawn over: quiet enough for them to stand out, clear enough to read. */
 class MapColours(val land: Color, val water: Color, val motorway: Color, val road: Color, val street: Color)
 
