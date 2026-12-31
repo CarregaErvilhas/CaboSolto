@@ -2,7 +2,7 @@
 
 > Jogo ao ar livre do grupo O Carro Elétrico, no espírito do geocaching (#caçaaospostos): diz de onde sais, como vais (a pé, micro mobilidade ou motorizado) e quanto tempo tens, e recebe uma volta pelos postos de carregamento em Portugal que precisam de foto no olh'o'posto ou de confirmação no Postos PT.
 
-O cálculo da volta corre no dispositivo do utilizador: o ponto de partida nunca é guardado nem enviado aos nossos servidores. O mapa por baixo da volta é uma cópia nossa do OpenStreetMap, pedida em quadrados com cerca de 15 km de lado. O motor partilhado (`volta.js`) vive neste repositório e é também usado pelos servidores MCP do [ohmigo](https://ohmigo.ocarroeletrico.com/) e do [olh'o'posto](https://olhaoposto.ocarroeletrico.com/).
+O cálculo da volta corre no dispositivo do utilizador: o ponto de partida nunca é guardado nem enviado aos nossos servidores. O mapa por baixo da volta é uma cópia nossa do OpenStreetMap, pedida em quadrados com cerca de 15 km de lado, ou maiores numa volta mais longa. O motor partilhado (`volta.js`) vive neste repositório e é também usado pelos servidores MCP do [ohmigo](https://ohmigo.ocarroeletrico.com/) e do [olh'o'posto](https://olhaoposto.ocarroeletrico.com/).
 
 ## Páginas
 

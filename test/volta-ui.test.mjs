@@ -229,13 +229,14 @@ test('the trip is drawn on the streets when they come, asked for once, with thei
   assert.ok(d.q('.volta-ground') && d.q('.volta-street') && d.q('.volta-route'));
   assert.deepEqual(d.qa('a', d.q('.volta-sketch')).map((a) => a.getAttribute('href')), ['https://www.openstreetmap.org/copyright', 'https://protomaps.com']);
   // A mark, another app or another language draws it again: the streets are here.
+  const land = d.q('.volta-ground');
   await d.find('Feita').dispatch('click');
   await d.pick('waze');
   d.volta.setLang('en');
   await wait();
   assert.equal(asked.length, 1);
   assert.match(d.q('.volta-sketch').textContent, /straight/);
-  assert.ok(d.q('.volta-ground'));
+  assert.equal(d.q('.volta-ground'), land);
 });
 
 test('without the streets the sketch stays, and they are tried again back online', async () => {
@@ -267,4 +268,34 @@ test('streets that come after the trip is gone are not drawn', async () => {
   come(GROUND);
   await wait();
   assert.ok(d.q('form') && !d.q('.volta-ground'));
+});
+
+test('streets that come after a change of language are drawn on the new page', async () => {
+  let come;
+  let asked = 0;
+  const d = start({ streets: () => { asked++; return new Promise((r) => { come = r; }); } });
+  await d.input('41.157, -8.579');
+  await d.submit();
+  d.volta.setLang('en');
+  assert.ok(!d.q('.volta-ground'));
+  come(GROUND);
+  await wait();
+  assert.equal(asked, 1);
+  assert.ok(d.q('.volta-ground'));
+});
+
+test('back online while the streets are still failing: tried once more, not for ever', async () => {
+  const fails = [];
+  const d = start({ streets: () => new Promise((_, no) => { fails.push(no); }) });
+  await d.input('41.157, -8.579');
+  await d.submit();
+  await d.fireWindow('online');
+  assert.equal(fails.length, 1);
+  fails[0](new TypeError('offline'));
+  await wait();
+  assert.equal(fails.length, 2);
+  fails[1](new TypeError('offline'));
+  await wait();
+  assert.equal(fails.length, 2);
+  assert.ok(d.q('.volta-route') && !d.q('.volta-ground'));
 });

@@ -37,10 +37,12 @@ const index = (entries) => {
   const ids = entries.map((e, i) => e.id - (i ? entries[i - 1].id : 0));
   return gzipSync(Uint8Array.from([entries.length, ...ids, ...entries.map((e) => e.run), ...entries.map((e) => e.length), ...entries.map((e) => e.from + 1)].flatMap(varint)));
 };
-/** One tile everywhere: every id of a zoom to the same bytes, through a leaf index. */
+/** One tile everywhere, but in another place of the file for each zoom, through a leaf index. */
 function country(tile) {
-  const bytes = gzipSync(Uint8Array.from(tile));
-  const leaf = index([{ id: 0, run: 4 ** 14, length: bytes.length, from: 0 }]);
+  const one = gzipSync(Uint8Array.from(tile));
+  const zooms = Array.from({ length: 15 }, (_, z) => z);
+  const bytes = Buffer.concat(zooms.map(() => one));
+  const leaf = index(zooms.map((z) => ({ id: (4 ** z - 1) / 3, run: 4 ** z, length: one.length, from: z * one.length })));
   const root = index([{ id: 0, run: 0, length: leaf.length, from: 0 }]);
   const file = Buffer.alloc(20000 + bytes.length);
   file.write('PMTiles'); file[7] = 3; file[97] = 2; file[98] = 2;
@@ -96,6 +98,31 @@ test('streets: the server gets whole blocks, the same wherever in them the trip 
   }
 });
 
+test('streets: with the stops where they are, moving the start in its block changes nothing', async () => {
+  const n = 2 ** 11;
+  // A stop, and starts further and further from it: in its block, in the next and four away.
+  const stop = [976.1, 768.1];
+  for (const [dx, dy] of [[0, 0], [1, 0], [1, 1], [4, 0]]) {
+    const asked = [];
+    for (const [fx, fy] of [[0.11, 0.11], [0.2, 0.15], [0.5, 0.5], [0.9, 0.3], [0.95, 0.95]]) {
+      const s = server(country(TILE));
+      await streets({ x0: stop[0] / n, y0: stop[1] / n, x1: (976 + dx + fx) / n, y1: (768 + dy + fy) / n }, s);
+      asked.push(s.asked);
+    }
+    for (const a of asked) assert.deepEqual(a, asked[0], `${dx}, ${dy}`);
+  }
+  // And any view at all: the same blocks, the same tiles.
+  const seen = new Map();
+  for (let i = 0; i < 3000; i++) {
+    const [x, y, w, h] = [970 + (i * 0.37) % 9, 760 + (i * 0.73) % 9, (i * 0.0137) % 7, (i * 0.0211) % 7];
+    const key = [x, y, x + w, y + h].map(Math.floor).join();
+    const tiles = JSON.stringify(tilesFor({ x0: x / n, y0: y / n, x1: (x + w) / n, y1: (y + h) / n }));
+    assert.equal(seen.get(key) ?? tiles, tiles, key);
+    seen.set(key, tiles);
+  }
+  assert.ok(seen.size < 3000);
+});
+
 test('streets: a longer trip asks for wider tiles, and never for many', () => {
   const zooms = [1, 12, 25, 60, 150, 600].map((km) => {
     const tiles = tilesFor(around(39.5, -8.4, km));
@@ -123,6 +150,7 @@ test('streets: what there is to draw, by kind, and nothing else', async () => {
   assert.equal(base.rivers.length, 0);
   // Two kinds of street, one line each; no paths, no rails.
   assert.equal(base.roads[2].length % 2, 0);
+  assert.ok(base.places.length > 0);
   assert.ok(base.places.every((p) => p.name === 'Aldeia \u00c1' && p.rank === 0 && p.x >= view.x0 && p.x <= view.x1 && p.y >= view.y0 && p.y <= view.y1));
 });
 

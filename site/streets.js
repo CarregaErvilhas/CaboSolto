@@ -4,16 +4,17 @@
 // and no one else is asked.
 //
 // The start of a trip is private, and what is asked for says where it is. So the
-// server only ever gets whole blocks about 15 km wide (BLOCK_ZOOM), all their
-// tiles in the same order, wherever in them the trip is. Never ask for less.
+// server only ever gets whole blocks about 15 km wide (BLOCK_ZOOM) or wider, all
+// their tiles in the same order. Which ones, and in how much detail, depends on
+// the blocks the trip touches and on nothing else: not on where in them it is, nor
+// on how wide it is. Never ask for less, nor choose by anything finer.
 export const TILES = 'https://maptiles.ocarroeletrico.com';
 const BLOCK_ZOOM = 11;
-// Up to some 15 km across; and for a walk, the one with every street, about 1 MB
-// a block in Lisbon or Porto and a tenth of that elsewhere: two blocks at most.
-const NEAR_ZOOM = 12;
-const WALK_ZOOM = 13;
-const WALK_BLOCKS = 2;
-const MIN_ZOOM = 5;
+// How close the tiles are for that many blocks: every street in one or two (about
+// 1 MB each in Lisbon or Porto, a tenth of that elsewhere), the main ones in four.
+const DETAIL = [[2, 13], [4, 12]];
+// More blocks than this across, and wider tiles are asked for instead.
+const ACROSS = 3;
 const MAX_BYTES = 8 << 20;
 const TIMEOUT = 20000;
 
@@ -23,13 +24,14 @@ const text = new TextDecoder();
 
 /** The tiles for a view, { x0, y0, x1, y1 } in Web Mercator from 0 to 1. */
 export function tilesFor(view) {
-  const wide = Math.max(view.x1 - view.x0, view.y1 - view.y0);
-  const far = Math.min(BLOCK_ZOOM, Math.max(MIN_ZOOM, Math.floor(-Math.log2(wide)) + 1));
-  const n = 2 ** far;
+  const n = 2 ** BLOCK_ZOOM;
   const cell = (v) => Math.min(n - 1, Math.max(0, Math.floor(v * n)));
+  let [x0, y0, x1, y1] = [view.x0, view.y0, view.x1, view.y1].map(cell);
+  let far = BLOCK_ZOOM;
+  while (Math.max(x1 - x0, y1 - y0) >= ACROSS) { [x0, y0, x1, y1] = [x0, y0, x1, y1].map((c) => c >> 1); far--; }
   const blocks = [];
-  for (let y = cell(view.y0); y <= cell(view.y1); y++) for (let x = cell(view.x0); x <= cell(view.x1); x++) blocks.push({ x, y });
-  const z = wide > 2 ** -BLOCK_ZOOM ? far : wide <= 2 ** -WALK_ZOOM && blocks.length <= WALK_BLOCKS ? WALK_ZOOM : NEAR_ZOOM;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) blocks.push({ x, y });
+  const z = far < BLOCK_ZOOM ? far : DETAIL.find(([most]) => blocks.length <= most)?.[1] ?? far;
   const per = 2 ** (z - far);
   return blocks.flatMap((b) => Array.from({ length: per * per }, (_, i) => ({ z, x: b.x * per + (i % per), y: b.y * per + Math.floor(i / per) })));
 }

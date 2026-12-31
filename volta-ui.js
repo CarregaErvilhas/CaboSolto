@@ -23,7 +23,7 @@ const T = {
     start: 'De onde sais?', here: 'Usar a minha localiza\u00e7\u00e3o', locating: '\u00c0 procura da tua localiza\u00e7\u00e3o\u2026', hereOk: 'Sais de onde est\u00e1s.',
     or: 'Ou escreve coordenadas, ou cola uma liga\u00e7\u00e3o do Google Maps', orPlace: 'Ou escreve uma terra, uma morada ou coordenadas',
     private: 'O ponto de partida fica no teu telem\u00f3vel: n\u00e3o o guardamos nem vai na liga\u00e7\u00e3o que partilhares. S\u00f3 a app de mapas que escolheres o recebe, se abrires l\u00e1 a volta toda ou o caminho de volta.',
-    privateArea: 'Para desenhar as ruas, o nosso servidor s\u00f3 fica a saber a zona, em quadrados com cerca de 15 km.',
+    privateArea: 'Para desenhar as ruas, o nosso servidor s\u00f3 fica a saber a zona, em quadrados com cerca de 15 km ou mais.',
     privateGeo: 'A tua localiza\u00e7\u00e3o fica no teu telem\u00f3vel. S\u00f3 a app de mapas que escolheres a recebe, se abrires l\u00e1 a volta toda ou o caminho de volta. Se escreveres uma terra ou morada, \u00e9 o OpenStreetMap que a procura.',
     how: 'Como vais?', foot: 'A p\u00e9', micro: 'Micro mobilidade', car: 'Motorizado', time: 'Quanto tempo tens?', km: 'M\u00e1ximo de quil\u00f3metros',
     go: 'Jogar', limit: 'Limitar os quil\u00f3metros', planning: 'A preparar\u2026',
@@ -49,7 +49,7 @@ const T = {
     start: 'Where do you start?', here: 'Use my location', locating: 'Looking for your location\u2026', hereOk: 'You start from where you are.',
     or: 'Or type coordinates, or paste a Google Maps link', orPlace: 'Or type a town, an address or coordinates',
     private: 'Your starting point stays on your phone: we do not store it and it is not in the link you share. Only the maps app you choose gets it, if you open the whole trip or the way back there.',
-    privateArea: 'To draw the streets, our server only learns the area, in squares about 15 km wide.',
+    privateArea: 'To draw the streets, our server only learns the area, in squares about 15 km wide or more.',
     privateGeo: 'Your location stays on your phone. Only the maps app you choose gets it, if you open the whole trip or the way back there. If you type a town or address, OpenStreetMap looks it up.',
     how: 'How are you going?', foot: 'On foot', micro: 'Micro mobility', car: 'Motorised', time: 'How long have you got?', km: 'Maximum kilometres',
     go: 'Play', limit: 'Limit the kilometres', planning: 'Preparing\u2026',
@@ -125,7 +125,7 @@ export function mount(root, {
   let waiting = null;     // the location asked for, until it comes or fails
   let release = null;     // stops waiting for it
   let run = 0;            // the newest search or location request wins
-  let ground = null;      // { key, base, coming, failed }: the streets of the view on the page
+  let ground = null;      // { key, base, coming, failed, again }: the streets of the view on the page
   const form = { mode: 'foot', minutes: 60, km: '', text: '' };
 
   const el = (tag, attrs, ...kids) => {
@@ -347,7 +347,10 @@ export function mount(root, {
           streets(at).then((base) => { mine.base = base; }, () => { mine.failed = true; }).then(() => {
             mine.coming = false;
             // The trip may have gone, or changed, while they came.
-            if (ground === mine && map.isConnected) drawMap();
+            if (ground !== mine) return;
+            // Back online while this one was still failing: once more.
+            if (mine.failed && mine.again) ground = null;
+            showMap();
           });
         }
       }
@@ -360,7 +363,7 @@ export function mount(root, {
           el('a', { href: 'https://protomaps.com', target: '_blank', rel: 'noopener' }, 'Protomaps')] : null),
       ]);
     }
-    redraw = () => { if (map.isConnected && ground?.failed) { ground = null; drawMap(); } };
+    showMap = () => { if (map.isConnected) drawMap(); };
     const mark = (s, i, value) => {
       if (value) marks[s.id] = value; else delete marks[s.id];
       keep(); drawStops();
@@ -472,13 +475,16 @@ export function mount(root, {
       seen.add(p.name); taken.push(box);
       names.push(svg('text', { class: `volta-name${p.rank ? '' : ' volta-name-city'}`, x, y, 'text-anchor': 'middle' }, p.name));
     }
-    // Close up, a street as thin as from afar would look like a scratch.
-    const near = v.x1 - v.x0 < 8e-5;
-    return [svg('g', { class: `volta-ground${near ? ' volta-near' : ''}` },
+    // Close up, a street as thin as from afar would look like a scratch; and some
+    // 8 km across, all of them would be a blur. Only decided here, once they came.
+    const wide = v.x1 - v.x0;
+    const near = wide < 8e-5;
+    // Up to a megabyte in a city: drawn once, not on every mark.
+    ground.land ??= svg('g', { class: `volta-ground${near ? ' volta-near' : ''}` },
       svg('rect', { class: 'volta-land', width: W, height: H }),
       ...areas(base.green, 'volta-green'), ...lines(base.rivers, 'volta-river'), ...areas(base.water, 'volta-water'),
-      ...lines(base.roads[2], 'volta-street'), ...lines(base.roads[1], 'volta-road'), ...lines(base.roads[0], 'volta-highway')),
-    svg('g', { class: 'volta-names' }, ...names)];
+      ...lines(wide < 2.5e-4 ? base.roads[2] : [], 'volta-street'), ...lines(base.roads[1], 'volta-road'), ...lines(base.roads[0], 'volta-highway'));
+    return [ground.land, svg('g', { class: 'volta-names' }, ...names)];
   }
 
   // The trip: straight lines between the stops, on the streets when they came.
@@ -556,9 +562,13 @@ export function mount(root, {
       if (mine === run) { noTrip(); say(t.eLoad); }
     }
   }
-  // The streets that failed while offline.
-  let redraw = null;
-  addEventListener('online', () => redraw?.());
+  // The map on the page now: another language draws a new one.
+  let showMap = () => {};
+  // The streets that failed while offline, or are about to.
+  addEventListener('online', () => {
+    if (ground?.coming) ground.again = true;
+    else if (ground?.failed) { ground = null; showMap(); }
+  });
   addEventListener('hashchange', () => {
     // An anchor of the page ("skip to the content"), not a trip: put ours back.
     if (location.hash && !decodeTrip(location.hash)) {

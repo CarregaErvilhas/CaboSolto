@@ -42,7 +42,7 @@ olh'o'posto's [`GET /api/v1/missions`](https://olhaoposto.ocarroeletrico.com/api
 
 `site/streets.js` reads roads, water, green areas and place names from the group's own basemap (`maptiles.ocarroeletrico.com`, one PMTiles file made by Postos PT from OpenStreetMap and Protomaps), and `volta-ui.js` draws them in the SVG of the trip. There is no map library: it is the web's version of the Android app's `Streets.kt`. No one outside the group gets a request, so OpenStreetMap's tile usage policy does not apply; its credit does, and is under the map.
 
-- **Asked for by area.** Whole blocks about 15 km wide, or wider for a longer trip, so the server cannot tell where in them the trip starts. A trip across an edge asks for both sides, as in the Android app, which says that it is near that edge. A walk in a city costs about 1 MB, elsewhere far less.
+- **Asked for by area.** Whole blocks about 15 km wide, or wider for a longer trip, so the server cannot tell where in them the trip starts. A trip across an edge asks for both sides, as in the Android app, which says that it is near that edge. How much detail also depends only on the blocks. A trip within one or two of them costs 1 to 2.4 MB in Lisbon or Porto, elsewhere far less.
 - **Without them, the sketch.** Offline, with data saver on (where the browser says so) or in an old browser, the trip shows as it did before. The streets are tried again when the connection comes back.
 - **Straight lines.** The way between stops is as the crow flies, and the page says so. The maps app finds the way.
 
