@@ -272,9 +272,10 @@ export function mount(root, {
   const nextId = () => (trip.stops.find((s) => !marks[s.id]) || {}).id;
 
   // What a stop, or several in one mark, needs: the colour of its mark.
-  const needOf = (stops) => {
+  const needClass = (stops) => {
     const photo = stops.some((s) => s.photo);
-    return photo && stops.some((s) => s.asks.length) ? 'both' : photo ? 'photo' : 'answer';
+    const answer = stops.some((s) => s.asks.length);
+    return photo && answer ? ' volta-is-both' : photo ? ' volta-is-photo' : answer ? ' volta-is-answer' : '';
   };
   const legend = () => el('ul', { class: 'volta-legend', role: 'list', 'aria-label': t.legend },
     ['photo', 'answer', 'both'].map((k, i) => el('li', {}, el('span', { class: `volta-key volta-is-${k}`, 'aria-hidden': 'true' }), t.keys[i])));
@@ -358,7 +359,7 @@ export function mount(root, {
         ]);
       return el('li', { class: `volta-stop${isNext ? ' volta-next' : ''}${state ? ' volta-past' : ''}`, 'aria-current': isNext ? 'step' : null },
         leg(s),
-        el('span', { class: `volta-mark${state ? '' : ` volta-is-${needOf([s])}`}`, 'aria-hidden': 'true' }, state === 'done' ? '\u2713' : state ? '\u2013' : String(i + 1)),
+        el('span', { class: `volta-mark${state ? '' : needClass([s])}`, 'aria-hidden': 'true' }, state === 'done' ? '\u2713' : state ? '\u2013' : String(i + 1)),
         el('div', { class: 'volta-what' },
         el('h3', { tabindex: -1 }, el('span', { class: 'volta-sr' }, `${i + 1}. `), name),
         el('p', { class: 'volta-need' }, state ? t[state] : isNext ? fill(t.of, { a: t.next, b: need.charAt(0).toLowerCase() + need.slice(1) }) : need),
@@ -420,7 +421,7 @@ export function mount(root, {
       const text = g.from === g.to ? String(g.from) : `${g.from}\u2013${g.to}`;
       const w = Math.max(22, text.length * 7 + 10);
       const todo = g.all.filter((s) => !marks[s.id]);
-      const cls = todo.length ? ` volta-is-${needOf(todo)}` : ' volta-dot-past';
+      const cls = todo.length ? needClass(todo) : ' volta-dot-past';
       return svg('g', { class: `volta-dot${cls}` },
         g.all.some((s) => s.id === next) ? svg('rect', { class: 'volta-ring', x: g.x - w / 2 - 4, y: g.y - 15, width: w + 8, height: 30, rx: 15 }) : null,
         svg('rect', { x: g.x - w / 2, y: g.y - 11, width: w, height: 22, rx: 11 }), svg('text', { x: g.x, y: g.y + 4.5, 'text-anchor': 'middle' }, text));

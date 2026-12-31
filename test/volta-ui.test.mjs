@@ -193,11 +193,11 @@ test('ui: geocoding a place, the location button and their errors', async () => 
 test('a stop shows in colour what it needs, with a key, and has a button for each thing', async () => {
   const ask = (id) => ({ id, text: ['?'] });
   const { q, qa, find } = start({
-    hash: '#v1=foot;PPP,AAA,BBB',
-    load: async () => list(site('PPP', 2, 0), site('AAA', 4, 0, { photo: undefined, asks: [ask('AAA')] }), site('BBB', 6, 0, { asks: [ask('BBB')] })),
+    hash: '#v1=foot;PPP,AAA,BBB,NNN',
+    load: async () => list(site('PPP', 2, 0), site('AAA', 4, 0, { photo: undefined, asks: [ask('AAA')] }), site('BBB', 6, 0, { asks: [ask('BBB')] }), site('NNN', 8, 0, { photo: undefined })),
   });
   await wait();
-  assert.deepEqual(qa('.volta-mark').map((e) => /volta-is-(\w+)/.exec(e.className || e.getAttribute('class'))?.[1]), ['photo', 'answer', 'both']);
+  assert.deepEqual(qa('.volta-mark').map((e) => /volta-is-(\w+)/.exec(e.className || e.getAttribute('class'))?.[1]), ['photo', 'answer', 'both', undefined]);
   assert.equal(qa('li', q('.volta-legend')).length, 3);
   assert.ok(find('Enviar foto') && find('Responder'));
 });
