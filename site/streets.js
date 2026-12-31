@@ -7,7 +7,8 @@
 // server only ever gets whole blocks about 15 km wide (BLOCK_ZOOM) or wider, all
 // their tiles in the same order. Which ones, and in how much detail, depends on
 // the blocks the trip touches and on nothing else: not on where in them it is, nor
-// on how wide it is. Never ask for less, nor choose by anything finer.
+// on how wide it is, nor on the room drawn around it, which stays empty past the
+// blocks. Never ask for less, nor choose by anything finer.
 export const TILES = 'https://maptiles.ocarroeletrico.com';
 const BLOCK_ZOOM = 11;
 // How close the tiles are for that many blocks: every street in one or two (about
@@ -22,11 +23,11 @@ const GREEN = new Set(['forest', 'wood', 'park', 'garden', 'golf_course', 'grass
 const PLACES = { city: 0, town: 1, village: 2, suburb: 3, quarter: 3, neighbourhood: 4, hamlet: 4 };
 const text = new TextDecoder();
 
-/** The tiles for a view, { x0, y0, x1, y1 } in Web Mercator from 0 to 1. */
-export function tilesFor(view) {
+/** The tiles for a trip's own bounds, { x0, y0, x1, y1 } in Web Mercator from 0 to 1. */
+export function tilesFor(trip) {
   const n = 2 ** BLOCK_ZOOM;
   const cell = (v) => Math.min(n - 1, Math.max(0, Math.floor(v * n)));
-  let [x0, y0, x1, y1] = [view.x0, view.y0, view.x1, view.y1].map(cell);
+  let [x0, y0, x1, y1] = [trip.x0, trip.y0, trip.x1, trip.y1].map(cell);
   let far = BLOCK_ZOOM;
   while (Math.max(x1 - x0, y1 - y0) >= ACROSS) { [x0, y0, x1, y1] = [x0, y0, x1, y1].map((c) => c >> 1); far--; }
   const blocks = [];
@@ -161,7 +162,7 @@ export function readTile(bytes, tile, view, base) {
 }
 
 /**
- * What there is to draw in a view: { water, rivers, green, roads: [motorways, main
+ * What there is to draw in a view, from the blocks its `trip` touches: { water, rivers, green, roads: [motorways, main
  * roads, streets], places }, null where the file has nothing, or it throws (offline, no such file, an old browser).
  */
 export async function streets(view, { get = fetch } = {}) {
@@ -216,7 +217,7 @@ export async function streets(view, { get = fetch } = {}) {
   };
 
   const found = [];
-  for (const tile of tilesFor(view)) {
+  for (const tile of tilesFor(view.trip)) {
     const e = await find(tileId(tile));
     if (e) found.push({ tile, from: e.from, length: e.length });
   }

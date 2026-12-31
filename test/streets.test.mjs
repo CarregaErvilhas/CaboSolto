@@ -3,7 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
-import { TILES, streets, tileId, tilesFor } from '../site/streets.js';
+import { TILES, streets as streetsIn, tileId, tilesFor } from '../site/streets.js';
+
+/** A trip with no room around it. */
+const streets = (view, options) => streetsIn({ ...view, trip: view }, options);
 
 const world = (lat, lon) => [(lon + 180) / 360, (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2];
 /** A view `km` across around a point. */

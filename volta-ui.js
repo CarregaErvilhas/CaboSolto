@@ -7,7 +7,8 @@
 //
 // Options: lang ('pt' or 'en'); geocode, an async (text, lang) => {lat, lon,
 // name} or null for sites that can look a place up; streets, an async view =>
-// what to draw under the trip (site/streets.js), or null for just the sketch;
+// what to draw under the trip (site/streets.js; view.trip is all it may ask by),
+// or null for just the sketch;
 // wantsStreets, whether to ask for them now; load, to bring the list from
 // elsewhere (tests).
 //
@@ -431,7 +432,8 @@ export function mount(root, {
 
   // The part of the world the map shows, in Web Mercator from 0 to 1, as the
   // streets come: the stops and the start with room around them, and never less
-  // than some 400 m, so it has streets to show.
+  // than some 400 m, so it has streets to show. `trip` is only the stops and the
+  // start: the room around them must not choose what the server is asked for.
   const [W, H, PAD, LEAST] = [360, 300, 30, 1.3e-5];
   const world = ({ lat, lon }) => [(lon + 180) / 360, (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2];
   function view() {
@@ -442,7 +444,10 @@ export function mount(root, {
     const size = (a) => Math.max(Math.max(...a) - Math.min(...a), LEAST);
     const k = Math.min((W - 2 * PAD) / size(xs), (H - 2 * PAD) / size(ys));
     const [x, y] = [mid(xs), mid(ys)];
-    return { x0: x - W / 2 / k, x1: x + W / 2 / k, y0: y - H / 2 / k, y1: y + H / 2 / k, k };
+    return {
+      x0: x - W / 2 / k, x1: x + W / 2 / k, y0: y - H / 2 / k, y1: y + H / 2 / k, k,
+      trip: { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) },
+    };
   }
 
   const round = (v) => Math.round(v * 10) / 10;

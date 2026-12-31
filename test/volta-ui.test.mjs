@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeDom } from './dom.mjs';
 import { mount } from '../volta-ui.js';
+import { tilesFor } from '../site/streets.js';
 
 const START = { lat: 41.157, lon: -8.579 };
 const at = (dy, dx) => [START.lat + dy / 1000, START.lon + dx / 1000];
@@ -238,6 +239,23 @@ test('the trip is drawn on the streets when they come, asked for once, with thei
   assert.equal(asked.length, 1);
   assert.match(d.q('.volta-sketch').textContent, /straight/);
   assert.equal(d.q('.volta-ground'), land);
+});
+
+test('the room around the trip never chooses the blocks: a start by an edge asks for the same', async () => {
+  // In blocks of 2 ** 11 across the world: a stop, and two starts in its block,
+  // the second so close to the edge that the margin of the map goes over it.
+  const place = (x, y) => ({ lon: (x / 2048) * 360 - 180, lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2048))) * 180) / Math.PI });
+  const stop = place(976.97, 768.5);
+  const views = [];
+  for (const x of [976.975, 976.998]) {
+    const from = place(x, 768.5);
+    const d = start({ load: async () => list({ id: 'EDP-PRT-00001', name: 'A', photo: true, ...stop }), streets: async (view) => { views.push(view); return null; } });
+    await d.input(`${from.lat.toFixed(6)}, ${from.lon.toFixed(6)}`);
+    await d.submit();
+  }
+  assert.equal(views.length, 2);
+  assert.deepEqual(tilesFor(views[1].trip), tilesFor(views[0].trip));
+  assert.notDeepEqual(tilesFor(views[1]), tilesFor(views[0]), 'the margin does cross the edge');
 });
 
 test('without the streets the sketch stays, and they are tried again back online', async () => {
