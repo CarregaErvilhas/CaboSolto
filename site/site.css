@@ -327,8 +327,8 @@ main {
 .info-section ol { margin: 0; padding-inline-start: 1.3rem; }
 .info-section .app-get { margin-top: .5rem; }
 .app-needs { color: var(--muted); font-size: .92rem; }
-.app-shots { min-width: 0; display: flex; gap: .85rem; margin: .5rem 0; }
-.app-shots img { flex: 1 1 0; min-width: 0; max-width: 19rem; height: auto; border: 1px solid var(--line); border-radius: 18px; }
+.app-shots { min-width: 0; display: flex; flex-wrap: wrap; gap: .85rem; margin: .5rem 0; }
+.app-shots img { flex: 1 1 9rem; min-width: 0; max-width: 19rem; height: auto; border: 1px solid var(--line); border-radius: 18px; }
 
 /* Group page */
 .g-hero {

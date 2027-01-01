@@ -26,30 +26,34 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** [name]: who is signed in, or null. [note]: what to say about the last try, a string of the app. */
-data class Person(val name: String? = null, val busy: Boolean = false, val note: Int? = null)
+/** [name]: who is signed in, or null. [answers]: and the app may answer for them; signed in before 0.8.0, it may only send photos. [note]: what to say about the last try, a string of the app. */
+data class Person(val name: String? = null, val answers: Boolean = false, val busy: Boolean = false, val note: Int? = null)
 
 /**
- * Signing in to olh'o'posto, only to send photos. It happens in the phone's browser, with
- * OpenStreetMap: the app never sees a password. It gets a token that can only send photos, kept
+ * Signing in to olh'o'posto, only to send photos and answers. It happens in the phone's browser, with
+ * OpenStreetMap: the app never sees a password. It gets a token that can only do that, kept
  * encrypted with a key that never leaves the phone's Keystore.
  */
 class Account(private val app: App) {
     private val prefs = app.getSharedPreferences("account", Context.MODE_PRIVATE)
-    private val _state = MutableStateFlow(Person(if (token() != null) prefs.getString("name", null) else null))
+    private val _state = MutableStateFlow(if (token() != null) Person(prefs.getString("name", null), prefs.getBoolean("answers", false)) else Person())
     val state: StateFlow<Person> = _state.asStateFlow()
 
-    /** Opens the browser. Kept until it comes back, which may be after Android closed the app. */
-    fun signIn(context: Context) {
+    /**
+     * Opens the browser. Kept until it comes back, which may be after Android closed the app: then to
+     * the photos, or to the question [answering]. Who is signed in stays so until there is a new token.
+     */
+    fun signIn(context: Context, answering: String? = null) {
         val verifier = random(48)
         val state = random(16)
-        prefs.edit(commit = true) { putString("verifier", verifier); putString("state", state) }
+        prefs.edit(commit = true) { putString("verifier", verifier); putString("state", state); putString("answering", answering) }
         _state.update { it.copy(note = null) }
         val url = "${Api.site}/auth/app".toUri().buildUpon()
             .appendQueryParameter("redirect_uri", REDIRECT)
             .appendQueryParameter("state", state)
             .appendQueryParameter("code_challenge", base64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())))
             .appendQueryParameter("code_challenge_method", "S256")
+            .appendQueryParameter("scope", "photos:send $ANSWER")
             .appendQueryParameter("lang", if (Alerts.english(context)) "en" else "pt")
             .build()
         // In a tab over the app, in the browsers that have them, with the sign-in the person already has there.
@@ -68,22 +72,23 @@ class Account(private val app: App) {
         }
         _state.update { it.copy(busy = true, note = null) }
         app.scope.launch {
-            _state.value = try {
+            // What went wrong leaves the person as they were: they may be signed in already, to send photos.
+            fun failed(note: Int) = _state.update { it.copy(busy = false, note = note) }
+            try {
                 val a = Api.swapCode(code, verifier, REDIRECT)
                 val token = answerField(a.body, "token")
-                when {
-                    a.status == 409 -> Person(note = R.string.sign_in_full)
-                    !a.ok || token == null -> Person(note = R.string.sign_in_failed)
-                    else -> {
-                        val name = answerField(a.body, "name").orEmpty()
-                        keep(token, name)
-                        Person(name)
-                    }
-                }
+                if (a.status == 409) return@launch failed(R.string.sign_in_full)
+                if (!a.ok || token == null) return@launch failed(R.string.sign_in_failed)
+                val old = token()
+                val new = Person(answerField(a.body, "name").orEmpty(), answerField(a.body, "scope").orEmpty().split(" ").contains(ANSWER))
+                keep(token, new)
+                _state.value = if (new.answers) new else new.copy(note = R.string.sign_in_no_answers)
+                // Or it would take one of the few that an account can have. If this fails, it is on their account page.
+                if (old != null) try { Api.revoke(old) } catch (_: IOException) { }
             } catch (_: IOException) {
-                Person(note = R.string.sign_in_failed)
+                failed(R.string.sign_in_failed)
             } catch (_: GeneralSecurityException) {
-                Person(note = R.string.sign_in_failed)
+                failed(R.string.sign_in_failed)
             }
         }
     }
@@ -98,6 +103,15 @@ class Account(private val app: App) {
         }
     }
 
+    /** Where the browser comes back to: the question that was being answered, or null. */
+    val answering: String? get() = prefs.getString("answering", null)
+
+    /** olh'o'posto says the token may not answer, whatever the app thought. */
+    fun mayNotAnswer() {
+        prefs.edit { putBoolean("answers", false) }
+        _state.update { it.copy(answers = false) }
+    }
+
     /** olh'o'posto no longer takes the token: revoked there, or a year old. */
     fun expired() = forget(R.string.sign_in_ended)
 
@@ -106,11 +120,12 @@ class Account(private val app: App) {
         _state.value = Person(note = note)
     }
 
-    private fun keep(token: String, name: String) {
+    private fun keep(token: String, person: Person) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         prefs.edit(commit = true) {
             putString("token", Base64.encodeToString(cipher.iv + cipher.doFinal(token.toByteArray()), Base64.NO_WRAP))
-            putString("name", name)
+            putString("name", person.name)
+            putBoolean("answers", person.answers)
         }
     }
 
@@ -142,6 +157,7 @@ class Account(private val app: App) {
     private companion object {
         const val KEY = "olhaoposto"
         const val IV = 12
+        const val ANSWER = "comments:send"
         /** olh'o'posto has the same list (`src/appauth.ts`). */
         const val REDIRECT = "${BuildConfig.APPLICATION_ID}:/signed-in"
         fun base64(b: ByteArray): String = Base64.encodeToString(b, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
@@ -149,12 +165,12 @@ class Account(private val app: App) {
     }
 }
 
-/** Where the browser brings the answer. Shows nothing: it takes the person back to the photos, and closes the browser's tab. */
+/** Where the browser brings the answer. Shows nothing: it takes the person back to the photos or the question, and closes the browser's tab. */
 class SignInActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent.data?.let(app.account::finish)
-        startActivity(Intent(this, SendActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        startActivity(app.account.answering?.let { AnswerActivity.intent(this, it) } ?: SendActivity.intent(this))
         finish()
     }
 }

@@ -24,17 +24,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -46,7 +41,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -74,7 +68,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -149,7 +142,6 @@ private object PickPhotos : androidx.activity.result.contract.ActivityResultCont
 private fun Send(app: App) {
     val s = app.sender
     val person by app.account.state.collectAsStateWithLifecycle()
-    val insets = WindowInsets.safeDrawing.asPaddingValues()
     val list = rememberLazyListState()
     val going = s.going
     val activity = LocalActivity.current
@@ -161,24 +153,7 @@ private fun Send(app: App) {
     // How it went is at the top.
     LaunchedEffect(s.done) { if (s.done != null) list.animateScrollToItem(0) }
 
-    LazyColumn(
-        Modifier.fillMaxSize().imePadding(), list,
-        contentPadding = PaddingValues(16.dp, insets.calculateTopPadding() + 4.dp, 16.dp, insets.calculateBottomPadding() + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        item {
-            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
-                TextButton({
-                    // Opened from an alert, there is nothing behind it.
-                    if (activity?.isTaskRoot == true) activity.startActivity(Intent(activity, MainActivity::class.java))
-                    activity?.finish()
-                }) {
-                    Icon(painterResource(R.drawable.ic_back), null, Modifier.padding(end = 6.dp).size(20.dp))
-                    Text(stringResource(R.string.back))
-                }
-                Text(stringResource(R.string.send_photos), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-            }
-        }
+    Page(R.string.send_photos, list) {
         if (person.name == null) item { SignInCard(app, person, s.left) }
         else {
             // Signed in again, "sign in" has nothing left to say.
@@ -197,19 +172,7 @@ private fun Send(app: App) {
 }
 
 @Composable
-private fun Muted(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
 private fun Said(say: Say?) { if (say != null) Text(stringResource(say.text, *say.args), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-
-@Composable
-private fun Link(text: Int, url: String) {
-    val context = LocalContext.current
-    TextButton({ context.go(Alerts.open(url)) }) { Text(stringResource(text)) }
-}
-
-private fun site(english: Boolean, pt: String, en: String) = Api.site + if (english) "/en/$en" else "/$pt"
 
 // ---- Who sends ----
 

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ocarroeletrico.cabosolto",
+      "sha256_cert_fingerprints": ["DB:E2:88:BD:96:AA:9C:FD:BD:C6:DF:53:E3:CF:DE:F4:F3:41:39:D2:E5:3D:DA:36:18:45:B7:14:64:B8:B5:58"]
+    }
+  }
+]

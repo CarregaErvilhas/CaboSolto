@@ -95,7 +95,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withResumed
 import com.ocarroeletrico.core.Alert
 import com.ocarroeletrico.core.AlertSettings
-import com.ocarroeletrico.core.answerLinks
 import com.ocarroeletrico.core.linksFor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -242,6 +241,7 @@ private fun Home() {
         val offer = update.version?.takeIf { trip == null || settings.always && always }
         if (offer != null && !update.later) item { UpdateCard(offer, update, installs, { app.scope.launch { app.updates.install() } }) { app.updates.later(true) } }
         item { TripCard(trip, places, onStart = { ready(Then.Trip) }, onStop = { TripService.stop(context) }, onRetry = { app.scope.launch { app.feed.refresh(maxAgeMs = 0) } }) }
+        item { VoltaHome(app) }
         item { SendHome(app) }
         item { RadarCard(radar, trip, places, settings, located, now, onAsk = { ready(Then.Map) }) { app.store.change(it) } }
         item {
@@ -351,6 +351,16 @@ private fun TripCard(trip: Trip?, places: Places, onStart: () -> Unit, onStop: (
     }
 
 @Composable
+private fun VoltaHome(app: App) = Section(R.string.volta_plan) {
+    val context = LocalContext.current
+    val kept by app.store.volta.collectAsStateWithLifecycle()
+    val open = kept?.takeIf { k -> k.trip.ids.any { it !in k.marks } }
+    Text(stringResource(R.string.volta_home))
+    if (open != null) Text(stringResource(R.string.volta_progress, open.marks.count { it.value == Past.Done }, open.trip.ids.size), color = MaterialTheme.colorScheme.primary)
+    Button({ context.startActivity(Intent(context, VoltaActivity::class.java)) }) { Text(stringResource(if (open != null) R.string.volta_go_on else R.string.volta_plan)) }
+}
+
+@Composable
 private fun SendHome(app: App) = Section(R.string.send_photos) {
     val context = LocalContext.current
     val left = app.sender.left
@@ -399,14 +409,13 @@ private fun Recent(given: List<Given>, onClear: () -> Unit) = Column(Modifier.wi
 private fun GivenCard(g: Given, now: Long) = Box {
     val context = LocalContext.current
     val links = remember(g.id) { linksFor(g.id, Alerts.english(context)) }
-    val answers = remember(g.asks) { answerLinks(g.asks, Alerts.english(context)) }
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { context.go(Alerts.open(links.page)) }) {
         Text(g.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         Text(g.text)
         Text(ago(context, g.timeMs, now), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SendButtons(g.id.takeIf { g.photo }, answers)
+        SendButtons(g.id.takeIf { g.photo }, g.asks)
         FilledTonalButton({ context.go(Alerts.navigate(g.lat, g.lon, g.name)) }) { Text(stringResource(R.string.navigate)) }
     }
 }

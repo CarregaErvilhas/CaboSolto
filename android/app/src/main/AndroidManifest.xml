@@ -44,6 +44,50 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".AnswerActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".VoltaActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <!-- A shared trip, sent here from a conversation. Works everywhere, unlike the link. -->
+            <intent-filter android:label="@string/volta_open">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- The link of a shared trip, and no other page of the site: the trip is after the #, which
+             Android only looks at from 15 on. Before that the filter would take the home page too, so
+             it is off and the link opens the site. site/.well-known/assetlinks.json says the app is ours. -->
+        <activity-alias
+            android:name=".TripLink"
+            android:enabled="@bool/trip_links"
+            android:exported="true"
+            android:targetActivity=".VoltaActivity">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="cabosolto.ocarroeletrico.com" />
+                <uri-relative-filter-group>
+                    <data android:path="/" />
+                    <data android:fragmentPrefix="v1=" />
+                </uri-relative-filter-group>
+                <uri-relative-filter-group>
+                    <data android:path="/en/" />
+                    <data android:fragmentPrefix="v1=" />
+                </uri-relative-filter-group>
+            </intent-filter>
+        </activity-alias>
+
         <!-- Where the browser comes back to after signing in. -->
         <activity
             android:name=".SignInActivity"

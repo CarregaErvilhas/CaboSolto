@@ -35,6 +35,18 @@ data class Block(val x: Int, val y: Int) {
     val tiles get() = List(PER_BLOCK * PER_BLOCK) { Tile(x * PER_BLOCK + it % PER_BLOCK, y * PER_BLOCK + it / PER_BLOCK) }
 }
 
+/** A part of the map: what has to show in it, and no more. */
+data class Bounds(val south: Double, val west: Double, val north: Double, val east: Double) {
+    val middle get() = Point((south + north) / 2, (west + east) / 2)
+
+    companion object {
+        fun of(points: List<Point>) = Bounds(points.minOf { it.lat }, points.minOf { it.lon }, points.maxOf { it.lat }, points.maxOf { it.lon })
+    }
+}
+
+/** More blocks than this would be a lot to download, for streets too small to see. */
+private const val MAX_BLOCKS = 4
+
 /** The streets and the water in one tile. */
 class Streets(val roads: List<Road>, val water: List<List<DoubleArray>>) {
     companion object {
@@ -47,20 +59,36 @@ class Streets(val roads: List<Road>, val water: List<List<DoubleArray>>) {
             }
         }
 
+        /**
+         * The tiles to draw a trip on: those around its middle, [metres] to each side, that are in the
+         * blocks the trip itself touches. None when it touches many.
+         *
+         * A trip's start is private, and what is asked for says where it is. So which blocks those are,
+         * and whether any is asked for, depends on [trip] alone, the bounds of its stops and its start,
+         * and only on the blocks it is in: never on how wide it is, nor on the room drawn around it. Each
+         * block is then downloaded whole. `tilesFor()` in site/streets.js has the same rule.
+         */
+        fun tiles(trip: Bounds, metres: Double): Set<Tile> {
+            val from = Tile(tileX(trip.west), tileY(trip.north)).block
+            val to = Tile(tileX(trip.east), tileY(trip.south)).block
+            if ((to.x - from.x + 1) * (to.y - from.y + 1) > MAX_BLOCKS) return emptySet()
+            return trip.middle.let { tiles(it.lat, it.lon, metres) }.filterTo(LinkedHashSet()) { it.block.x in from.x..to.x && it.block.y in from.y..to.y }
+        }
+
         private fun tileX(lon: Double) = floor((lon + 180) / 360 * (1 shl ZOOM)).toInt()
         private fun tileY(lat: Double) = floor((1 - asinh(tan(Math.toRadians(lat))) / PI) / 2 * (1 shl ZOOM)).toInt()
 
-        /** One tile: a Mapbox Vector Tile, with the layers that Protomaps gives them. */
-        fun parse(tile: Tile, bytes: ByteArray): Streets {
+        /** One tile: a Mapbox Vector Tile, with the layers that Protomaps gives them. Without [small], only the through roads. */
+        fun parse(tile: Tile, bytes: ByteArray, small: Boolean = true): Streets {
             val roads = mutableListOf<Road>()
             val water = mutableListOf<List<DoubleArray>>()
             Proto(gunzip(bytes)).each { field, layer ->
-                if (field == 3) layer(tile, layer.bytes(), roads, water)
+                if (field == 3) layer(tile, layer.bytes(), roads, water, small)
             }
             return Streets(roads, water)
         }
 
-        private fun layer(tile: Tile, bytes: ByteArray, roads: MutableList<Road>, water: MutableList<List<DoubleArray>>) {
+        private fun layer(tile: Tile, bytes: ByteArray, roads: MutableList<Road>, water: MutableList<List<DoubleArray>>, small: Boolean) {
             var name = ""
             var extent = 4096
             val keys = mutableListOf<String>()
@@ -95,7 +123,7 @@ class Streets(val roads: List<Road>, val water: List<List<DoubleArray>>) {
                     if (type == 3) water += lines(tile, shape, extent)
                 } else if (type == 2) {
                     val about = Proto(tags).run { buildMap { while (more) put(keys[varint().toInt()], values[varint().toInt()]) } }
-                    val rank = rank(about["kind"], about["kind_detail"]) ?: continue
+                    val rank = rank(about["kind"], about["kind_detail"])?.takeIf { small || it < 4 } ?: continue
                     lines(tile, shape, extent).filter { it.size >= 4 }.mapTo(roads) { Road(rank, it, about["name"]) }
                 }
             }

@@ -22,7 +22,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
 import com.ocarroeletrico.core.Alert
-import com.ocarroeletrico.core.answerLinks
 import com.ocarroeletrico.core.linksFor
 
 object Alerts {
@@ -89,7 +88,7 @@ object Alerts {
             .setContentIntent(activity(context, open(links.page)))
         if (p.photo) b.addAction(0, context.getString(R.string.send_photo), activity(context, SendActivity.intent(context, p.id)))
         // Android shows three buttons at most: one for the first question. The app has them all.
-        answerLinks(p.asks.map { it.id }, english(context)).firstOrNull()?.let { b.addAction(0, context.getString(R.string.answer), activity(context, open(it))) }
+        p.asks.firstOrNull()?.let { b.addAction(0, context.getString(R.string.answer), activity(context, AnswerActivity.intent(context, it.id))) }
         b.addAction(0, context.getString(R.string.navigate), activity(context, navigate(p.lat, p.lon, title)))
         if (context.app.store.settings.value.car) forCar(context, b, p.id, title, text, now)
         else b.setStyle(NotificationCompat.BigTextStyle().bigText((listOf(text) + p.questions(context)).joinToString("\n")))

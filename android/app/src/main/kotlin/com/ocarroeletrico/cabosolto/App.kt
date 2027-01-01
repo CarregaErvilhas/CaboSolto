@@ -14,6 +14,8 @@ class App : Application() {
     val updates by lazy { Updates(this) }
     val account by lazy { Account(this) }
     val sender by lazy { Sender(this) }
+    val planner by lazy { Planner(this) }
+    val answerer by lazy { Answerer(this) }
 
     override fun onCreate() {
         super.onCreate()

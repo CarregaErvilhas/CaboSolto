@@ -27,17 +27,21 @@ class StreetMap(context: Context) {
 
     // What was last drawn: moving along changes a tile or two at a time.
     private var tiles = emptyMap<Tile, Streets>()
+    private var detailed = true
 
-    suspend fun around(wanted: Set<Tile>): Around = lock.withLock {
+    /** Without [small], only the through roads: for a map too wide to show the others. */
+    suspend fun around(wanted: Set<Tile>, small: Boolean = true): Around = lock.withLock {
         withContext(Dispatchers.IO) {
             var missing = false
+            if (small != detailed) tiles = emptyMap()
+            detailed = small
             val now = tiles.filterKeys { it in wanted }.toMutableMap()
             for ((block, some) in (wanted - now.keys).groupBy { it.block }) try {
                 // The map may have moved on during the last one.
                 ensureActive()
                 val all = block(block)
                 // One that the file does not have is all sea, or Spain.
-                for (t in some) now[t] = all[t]?.let { parse(t, it) } ?: Streets(emptyList(), emptyList())
+                for (t in some) now[t] = all[t]?.let { parse(t, it, small) } ?: Streets(emptyList(), emptyList())
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -49,8 +53,8 @@ class StreetMap(context: Context) {
     }
 
     /** A tile that can't be read takes its block out of the cache, to be fetched anew. */
-    private fun parse(tile: Tile, bytes: ByteArray) = try {
-        Streets.parse(tile, bytes)
+    private fun parse(tile: Tile, bytes: ByteArray, small: Boolean) = try {
+        Streets.parse(tile, bytes, small)
     } catch (e: Exception) {
         file(tile.block).delete()
         throw e
