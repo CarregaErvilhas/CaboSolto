@@ -290,7 +290,7 @@
     <string name="blur_photo">The photo as it will be sent, with the blurred areas</string>
     <string name="faces_searching">Looking for faces and number plates…</string>
     <string name="faces_find">Look for faces and number plates again</string>
-    <string name="found_none">No faces or number plates found. Some may have been missed: check for yourself.</string>
+    <string name="found_none">No new areas to suggest. A face or a number plate may have been missed: check for yourself.</string>
     <string name="found_one">One suggested area is blurred. Check it, and mark anything missing.</string>
     <string name="found_many">%1$d suggested areas are blurred. Check each one, and mark anything missing.</string>
     <string name="search_failed">This phone couldn\'t look for faces or number plates. Mark them yourself.</string>

@@ -41,7 +41,11 @@ class PlateFinder(context: Context) : AutoCloseable {
                 canvas.drawBitmap(photo, Rect(t.x, t.y, t.x + t.w, t.y + t.h), RectF(at.x, at.y, at.x + at.w, at.y + at.h), paint)
                 square.getPixels(pixels, 0, Plates.INPUT, 0, 0, Plates.INPUT, Plates.INPUT)
                 input.rewind()
-                for (p in pixels) for (shift in intArrayOf(16, 8, 0)) input.putFloat((p shr shift and 0xff) / 255f)
+                for (p in pixels) {
+                    input.putFloat((p shr 16 and 0xff) / 255f)
+                    input.putFloat((p shr 8 and 0xff) / 255f)
+                    input.putFloat((p and 0xff) / 255f)
+                }
                 input.rewind()
                 model.run(input, values)
                 Plates.read(values[0], t, photo.width, photo.height)

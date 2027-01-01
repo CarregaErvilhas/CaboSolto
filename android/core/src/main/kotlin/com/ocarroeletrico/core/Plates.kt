@@ -23,15 +23,15 @@ object Plates {
     /** The plates in a [tile] of a [width] x [height] photo, each many times over: [Faces.merge] leaves one. */
     fun read(values: Array<FloatArray>, tile: Faces.Tile, width: Int, height: Int): List<Box> {
         val at = fit(tile)
-        return (0 until CANDIDATES).filter { values[4][it] >= MIN_SCORE }.map { i ->
-            val w = values[2][i]
-            val h = values[3][i]
-            Box(
-                (tile.x + (values[0][i] - w / 2 - at.x) / at.w * tile.w) / width,
-                (tile.y + (values[1][i] - h / 2 - at.y) / at.h * tile.h) / height,
-                w / at.w * tile.w / width,
-                h / at.h * tile.h / height,
-            )
+        return (0 until CANDIDATES).filter { values[4][it] >= MIN_SCORE }.mapNotNull { i ->
+            fun across(v: Float) = ((tile.x + (v - at.x) / at.w * tile.w) / width).coerceIn(0f, 1f)
+            fun down(v: Float) = ((tile.y + (v - at.y) / at.h * tile.h) / height).coerceIn(0f, 1f)
+            val x = across(values[0][i] - values[2][i] / 2)
+            val y = down(values[1][i] - values[3][i] / 2)
+            val w = across(values[0][i] + values[2][i] / 2) - x
+            val h = down(values[1][i] + values[3][i] / 2) - y
+            // Nothing of it is in the photo: it was in the black around the tile.
+            if (w > 0 && h > 0) Box(x, y, w, h) else null
         }
     }
 }

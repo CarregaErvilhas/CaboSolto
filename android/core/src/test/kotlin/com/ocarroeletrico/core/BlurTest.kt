@@ -104,6 +104,12 @@ class BlurTest {
         assertEquals(0.2375f, b.y, 1e-4f)
         assertEquals(0.05f, b.w, 1e-4f)
         assertEquals(0.025f, b.h, 1e-4f)
+        // Found in the black around the part, or with no size: nothing of it is in the photo. Half outside: only the half inside.
+        fun one(vararg c: Float) = Plates.read(Array(5) { k -> FloatArray(Plates.CANDIDATES).also { it[0] = c[k] } }, Faces.Tile(1000, 0, 1000, 500), 2000, 1000)
+        assertEquals(emptyList<Box>(), one(320f, 40f, 64f, 16f, 0.9f) + one(320f, 320f, 0f, 16f, 0.9f) + one(320f, 320f, -4f, 16f, 0.9f))
+        val edge = one(640f, 320f, 64f, 16f, 0.9f).single()
+        assertEquals(1f, edge.x + edge.w, 1e-4f)
+        assertEquals(0.025f, edge.w, 1e-4f)
     }
 
     @Test fun `a new search replaces its own suggestions and nothing of the person`() {

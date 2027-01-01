@@ -125,8 +125,8 @@ class Sender(private val app: App) {
     var done by mutableStateOf<Done?>(null)
         private set
 
-    /** Nothing on its way that would change what is sent: a place would be another one, and a photo opening again may have been edited. */
-    val settled: Boolean get() = !choosing && !opening
+    /** Nothing on its way that would change what is sent: a place would be another one, a photo opening again may have been edited, and a search adds areas. */
+    val settled: Boolean get() = !choosing && !opening && !searching
 
     val draft: Draft get() = open?.draft ?: next
     val left: Int get() = photos.count { it.sent == null }
@@ -408,7 +408,8 @@ class Sender(private val app: App) {
                 with(all)
             }.copy(searched = true)
             paint()
-            val found = (faces?.size ?: 0) + (plates?.size ?: 0)
+            // Without those already hidden under an area of the person's.
+            val found = draft.zones.count { it.auto != null }
             facesSaid = when {
                 faces == null && plates == null -> Say(R.string.search_failed)
                 plates == null -> Say(R.string.plates_failed)

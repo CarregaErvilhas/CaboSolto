@@ -282,7 +282,7 @@
     <string name="blur_photo">A foto como vai ser enviada, com as zonas desfocadas</string>
     <string name="faces_searching">A procurar caras e matrículas…</string>
     <string name="faces_find">Procurar caras e matrículas outra vez</string>
-    <string name="found_none">Não encontrei caras nem matrículas. Posso ter falhado alguma: confirma tu.</string>
+    <string name="found_none">Sem zonas novas para sugerir. Posso ter falhado alguma cara ou matrícula: confirma tu.</string>
     <string name="found_one">Desfoquei uma zona sugerida. Confirma-a, e marca o que faltar.</string>
     <string name="found_many">Desfoquei %1$d zonas sugeridas. Confirma cada uma, e marca o que faltar.</string>
     <string name="search_failed">Não consegui procurar caras nem matrículas neste telemóvel. Marca-as tu.</string>
