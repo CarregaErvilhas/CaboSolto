@@ -22,6 +22,8 @@ jobs:
           node-version: '24'
       - run: python3 check.py
       - run: node --test test/*.test.mjs
+      - run: npm test
+        working-directory: workers/download
       - run: python3 scripts/build-site.py --out _site --check
       - run: python3 brand/check.py --against _site grupo install fonts vizinho
       - run: python3 check.py --against _site

@@ -32,7 +32,7 @@ A silent alert when an EV charging location ahead of you needs a photo or an ans
 - **Language: Android's setting and the app's are one.** From Android 13 the app's own choice writes the per-app language of the system, so both always agree; before that the app keeps it. English is the fallback for phones in any other language.
 - **Theme: the phone's, light or dark.** `Look` tells Android 12 and later, as Google advises, and applies the choice itself before that. The colours are Material 3's roles in the tones it asks for, not the wallpaper's: on the map each colour means something.
 - **The map is drawn off the main thread, into an image.** A city has thousands of streets: drawing them in the way of taps froze the app.
-- **The app offers its own updates.** There is no store to do it. About once a day it asks GitHub for the address of the latest release, and says so when that is newer. It only downloads after a yes, straight into Android's installer, which asks again and refuses a file signed with another key. With "always" on, one silent notification per version tells who never opens the app. Only the `release` build does this: over `prototipo` it would install a second app.
+- **The app offers its own updates.** There is no store to do it. About once a day it asks GitHub for the address of the latest release, and says so when that is newer. It only downloads after a yes, through our own address, which counts it (`workers/download`), straight into Android's installer, which asks again and refuses a file signed with another key. With "always" on, one silent notification per version tells who never opens the app. Only the `release` build does this: over `prototipo` it would install a second app.
 - **Texts are written in each language, not translated.** Words the system also uses follow Android's own British English and European Portuguese ("Allow all the time", "Permitir sempre"), from the `strings.xml` files of AOSP.
 - **Android Auto shows the alert as a message.** Outside the Play Store, Android Auto accepts message notifications (with "unknown sources" on in its developer options) but no apps built with the Android for Cars App Library. Messages must offer a reply and "mark as read": both just mean "seen".
 
@@ -53,7 +53,7 @@ JDK 17 or newer and the Android SDK (platform 37.2).
 
 Change `appVersion` in `app/build.gradle.kts` (`X.Y.Z`, with Y and Z up to 99), by PR. The merge publishes it: there is no tag to push. If it fails, fix the cause and run the **Android release** workflow again, on `main`.
 
-`android-release.yml` builds and signs that commit, tags it `android-vX.Y.Z` and publishes it. The latest one is always at <https://github.com/CarregaErvilhas/CaboSolto/releases/latest/download/cabosolto.apk>: `android-latest.yml` keeps an engine release from taking "latest". To check where an APK came from: `gh attestation verify cabosolto.apk -R CarregaErvilhas/CaboSolto`.
+`android-release.yml` builds and signs that commit, tags it `android-vX.Y.Z` and publishes it. The latest one is always at <https://download.ocarroeletrico.com/cabosolto.apk>, which counts the download and sends it on to GitHub's latest release ([`workers/download`](../workers/download/README.md)): `android-latest.yml` keeps an engine release from taking "latest". To check where an APK came from: `gh attestation verify cabosolto.apk -R CarregaErvilhas/CaboSolto`.
 
 ## The signing key
 

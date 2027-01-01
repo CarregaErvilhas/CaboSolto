@@ -16,6 +16,7 @@
 | `scripts/build-site.py` | Stdlib-only static site generator (builds PT/EN pages, the Android app's install page (`/android/`), group page from `brand/group.json`, `sitemap.xml`, and validates strict CSP) | CI and Pages deploy |
 | `scripts/make-og-image.py` | Draws `site/og-pt.png` and `site/og-en.png` with a local Chromium. Run by hand when the mascot or the text changes | Nobody at build time |
 | `android/` | Prototype Android app: silent alerts for places ahead that need a photo or an answer, the round trip as on the site, and sending photos and answers to olh'o'posto. Its own Gradle build, see [`android/README.md`](android/README.md) | People who install the APK |
+| `workers/download/` | Cloudflare Worker behind `download.ocarroeletrico.com`: counts the downloads of the Android app and sends them on to the GitHub release. See [its README](workers/download/README.md) | The install page and the app's updates |
 | `brand/` | Git submodule of [CarregaErvilhas/Brand](https://github.com/CarregaErvilhas/Brand) (Nunito font, group data, mascots, `install.js`, `vizinho.js`) | Site build |
 | `SHA256SUMS` | SHA-256 digests of `volta.js`, `volta-ui.js`, and `volta.css` | `check.py` |
 | `check.py` | Stdlib-only verifier for the kit, a built site (`--against <dir>`) or the code that shows the game elsewhere (`--client <file>…`) | CI here and in the MCP consumers |
@@ -57,6 +58,7 @@ olh'o'posto's [`GET /api/v1/missions`](https://olhaoposto.ocarroeletrico.com/api
 
 - **Website:** deploys automatically to GitHub Pages on push to `main` (`.github/workflows/pages.yml`). One-time setup: GitHub Pages source "GitHub Actions", custom domain `cabosolto.ocarroeletrico.com` (CNAME to `carregaervilhas.github.io`). After each push deploy, the `indexnow` job submits the sitemap with the group's shared workflow (see the README of [CarregaErvilhas/.github](https://github.com/CarregaErvilhas/.github)).
 - **Android app:** a merge that raises `appVersion` is a release. `android-release.yml` tags it `android-vX.Y.Z` and publishes the signed APK as a GitHub release (see [`android/README.md`](android/README.md)).
+- **Download address:** the Worker in `workers/download/` is deployed separately, and has to be live before anything that points to it. See [its README](workers/download/README.md).
 - **Engine releases:** tag `vX.Y.Z` on `main`. Dependabot proposes new semver tags weekly to MCP consumers.
 
 ## Licence & Contributing

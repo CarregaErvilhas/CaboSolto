@@ -16,11 +16,13 @@
   python3 check.py --write-sums   # if volta.js, volta-ui.js or volta.css changed
   python3 check.py
   node --test test/*.test.mjs
+  (cd workers/download && npm test)
   python3 scripts/build-site.py --out _site --check
   python3 brand/check.py --against _site grupo install fonts vizinho
   python3 check.py --against _site
   ```
   CI runs the same checks.
 - **Releases:** Ship engine changes to MCP consumers by tagging `vX.Y.Z` on `main` (Dependabot bumps consumer submodules between semver tags). The site deploys automatically on push to `main` via `.github/workflows/pages.yml`. The Android app is released by the merge that raises its `appVersion`. Tagging and merging are the maintainer's call.
+- **Downloads of the app (`workers/download/`):** the site and the app's updates get the APK from `download.ocarroeletrico.com`, a Worker that counts and redirects to the GitHub release. It keeps the version, the country and app or browser, never an IP address or a User-Agent: the privacy page says so, so change both together. Addresses in released apps can't change: `/cabosolto.apk` and `/cabosolto-X.Y.Z.apk` have to keep working.
 - **Contributions:** Commits require `git commit -s` (DCO). Merges are by PR into a protected `main` (squash or rebase only).
 - **Public repo hygiene:** No IPs, cloud resource IDs, personal emails, cloud account/org names, people's names, or dates of our own changes (except `.github/CODEOWNERS`, public GitHub org URLs, and the credit a licence or permission requires: the footer credit to Alexandre Moleiro's uMap).
