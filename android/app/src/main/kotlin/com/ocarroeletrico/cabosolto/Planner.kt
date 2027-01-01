@@ -135,8 +135,8 @@ class Planner(private val app: App) {
     fun notAllowed() { problem = Field.Start to R.string.volta_no_fix }
 
     fun go() {
-        // A trip that somebody sent, pasted here.
-        sharedTrip(typed)?.let { return open(it) }
+        // A trip that somebody sent, pasted here. Not when the location was asked for since.
+        if (!looking) sharedTrip(typed)?.let { return open(it) }
         if (busy) return
         problem = null
         nothingLeft = false
@@ -231,7 +231,7 @@ class Planner(private val app: App) {
             here = false
             typed = ""
             if (opened.stops.isEmpty()) {
-                leave()
+                clear()
                 nothingLeft = true
                 return@work
             }
@@ -248,6 +248,12 @@ class Planner(private val app: App) {
 
     /** Back to the form. */
     fun leave() {
+        // A trip still opening would take the place of the form.
+        stop()
+        clear()
+    }
+
+    private fun clear() {
         volta = null
         marks = emptyMap()
         problem = null

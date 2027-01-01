@@ -38,6 +38,11 @@ class Account(private val app: App) {
     private val prefs = app.getSharedPreferences("account", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(if (token() != null) Person(prefs.getString("name", null), prefs.getBoolean("answers", false)) else Person())
     val state: StateFlow<Person> = _state.asStateFlow()
+    /** Goes up with each sign-out: a sign-in that was still on its way then counts for nothing. */
+    private var signOuts = 0
+
+    /** Where a sign-in goes back to: the question being answered, or null for the photos. */
+    class Back(val answering: String?)
 
     /**
      * Opens the browser. Kept until it comes back, which may be after Android closed the app: then to
@@ -60,64 +65,74 @@ class Account(private val app: App) {
         context.go(Intent(Intent.ACTION_VIEW, url).putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) }))
     }
 
-    /** The browser is back. Any app can send this: only the answer to our own question counts, once. */
-    fun finish(answer: Uri) {
+    /** The browser is back. Any app can send this: only the answer to our own question counts, once. Null for any other. */
+    fun finish(answer: Uri): Back? {
         val verifier = prefs.getString("verifier", null)
-        if (verifier == null || answer.getQueryParameter("state") != prefs.getString("state", null)) return
-        prefs.edit(commit = true) { remove("verifier"); remove("state") }
+        if (verifier == null || answer.getQueryParameter("state") != prefs.getString("state", null)) return null
+        val back = Back(prefs.getString("answering", null))
+        prefs.edit(commit = true) { remove("verifier"); remove("state"); remove("answering") }
         val code = answer.getQueryParameter("code")
         if (code == null) {
             _state.update { it.copy(note = R.string.sign_in_cancelled) }
-            return
+            return back
         }
+        val before = synchronized(this) { signOuts }
         _state.update { it.copy(busy = true, note = null) }
         app.scope.launch {
             // What went wrong leaves the person as they were: they may be signed in already, to send photos.
-            fun failed(note: Int) = _state.update { it.copy(busy = false, note = note) }
+            fun failed(note: Int) = synchronized(this@Account) { if (signOuts == before) _state.update { it.copy(busy = false, note = note) } }
             try {
                 val a = Api.swapCode(code, verifier, REDIRECT)
                 val token = answerField(a.body, "token")
                 if (a.status == 409) return@launch failed(R.string.sign_in_full)
                 if (!a.ok || token == null) return@launch failed(R.string.sign_in_failed)
-                val old = token()
                 val new = Person(answerField(a.body, "name").orEmpty(), answerField(a.body, "scope").orEmpty().split(" ").contains(ANSWER))
-                keep(token, new)
-                _state.value = if (new.answers) new else new.copy(note = R.string.sign_in_no_answers)
+                // The one nobody uses any more: the old one or, if the person signed out meanwhile, this one.
+                val spare = synchronized(this@Account) {
+                    if (signOuts != before) token
+                    else token().also {
+                        keep(token, new)
+                        _state.value = if (new.answers) new else new.copy(note = R.string.sign_in_no_answers)
+                    }
+                }
                 // Or it would take one of the few that an account can have. If this fails, it is on their account page.
-                if (old != null) try { Api.revoke(old) } catch (_: IOException) { }
+                if (spare != null) try { Api.revoke(spare) } catch (_: IOException) { }
             } catch (_: IOException) {
                 failed(R.string.sign_in_failed)
             } catch (_: GeneralSecurityException) {
                 failed(R.string.sign_in_failed)
             }
         }
+        return back
     }
 
     /** Here at once, and on olh'o'posto if it answers: otherwise the person can do it there. */
     fun signOut() {
-        val token = token()
-        forget(null)
+        val token = synchronized(this) {
+            signOuts++
+            token().also {
+                prefs.edit(commit = true) { clear() }
+                _state.value = Person()
+            }
+        }
         if (token != null) app.scope.launch {
             val done = try { Api.revoke(token).ok } catch (_: IOException) { false }
             if (!done) _state.update { it.copy(note = R.string.sign_out_here_only) }
         }
     }
 
-    /** Where the browser comes back to: the question that was being answered, or null. */
-    val answering: String? get() = prefs.getString("answering", null)
-
-    /** olh'o'posto says the token may not answer, whatever the app thought. */
-    fun mayNotAnswer() {
+    /** olh'o'posto says [token] may not answer, whatever the app thought. */
+    @Synchronized fun mayNotAnswer(token: String) {
+        if (token != token()) return
         prefs.edit { putBoolean("answers", false) }
         _state.update { it.copy(answers = false) }
     }
 
-    /** olh'o'posto no longer takes the token: revoked there, or a year old. */
-    fun expired() = forget(R.string.sign_in_ended)
-
-    private fun forget(note: Int?) {
-        prefs.edit(commit = true) { clear() }
-        _state.value = Person(note = note)
+    /** olh'o'posto no longer takes [token]: revoked there, or a year old. Or there is none that can be read. One that took its place since stays. */
+    @Synchronized fun expired(token: String?) {
+        if (token != token()) return
+        prefs.edit(commit = true) { remove("token"); remove("name"); remove("answers") }
+        _state.update { Person(busy = it.busy, note = R.string.sign_in_ended) }
     }
 
     private fun keep(token: String, person: Person) {
@@ -169,8 +184,9 @@ class Account(private val app: App) {
 class SignInActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent.data?.let(app.account::finish)
-        startActivity(app.account.answering?.let { AnswerActivity.intent(this, it) } ?: SendActivity.intent(this))
+        intent.data?.let(app.account::finish)?.let { back ->
+            startActivity(back.answering?.let { AnswerActivity.intent(this, it) } ?: SendActivity.intent(this))
+        }
         finish()
     }
 }

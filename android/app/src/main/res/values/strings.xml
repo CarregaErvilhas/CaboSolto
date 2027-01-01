@@ -349,6 +349,7 @@
     <string name="volta_plan">Plan a trip</string>
     <string name="volta_home">Say where you start, how you\'re travelling and how long you\'ve got. Get a round trip past chargers that need a photo or an answer.</string>
     <string name="volta_go_on">Carry on with your trip</string>
+    <string name="volta_see">See your trip</string>
     <string name="volta_progress">%1$d of %2$d done.</string>
     <string name="volta_start">Where do you start?</string>
     <string name="volta_here">Use my location</string>

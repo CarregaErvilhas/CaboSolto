@@ -100,6 +100,8 @@ class VoltaTest {
             "https://cabosolto.ocarroeletrico.com/#v1=foot%3BHUB-w1%2COSM-n2", "(https://cabosolto.ocarroeletrico.com/#v1=foot;HUB-w1,OSM-n2).",
         )) assertEquals(text, trip, sharedTrip(text))
         for (text in listOf("", "https://cabosolto.ocarroeletrico.com/", "v1=foot;HUB-w1", "#v1=foot;")) assertNull(text, sharedTrip(text))
+        // Any app can send a text, as long as it likes.
+        for (comma in listOf(",", "%2C")) assertEquals(listOf("OSM-n1"), sharedTrip("#v1=foot;" + "OSM-n1$comma".repeat(50_000))?.ids)
     }
 
     @Test fun `what was done counts for the same stops, and not for a trip that shares some`() {

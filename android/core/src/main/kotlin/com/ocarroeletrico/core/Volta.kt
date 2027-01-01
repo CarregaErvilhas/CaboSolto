@@ -181,8 +181,7 @@ data class TripIds(val mode: Mode, val ids: List<String>)
 
 private val ID = Regex("[A-Za-z0-9_-]{3,64}")
 private val TRIP = Regex("#?v1=(foot|micro|car);([A-Za-z0-9_,-]+)")
-// A link in a message: some apps write the ";" and the "," in code.
-private val SHARED = Regex("#v1=(?:foot|micro|car)(?:;|%3B)(?:[A-Za-z0-9_,-]|%2C)+", RegexOption.IGNORE_CASE)
+private val SHARED = Regex("#v1=(?:foot|micro|car);[A-Za-z0-9_,-]+", RegexOption.IGNORE_CASE)
 
 fun encodeTrip(trip: TripIds): String {
     require(trip.ids.size in 1..TRIP_STOPS && trip.ids.all(ID::matches)) { "stops" }
@@ -195,9 +194,9 @@ fun decodeTrip(hash: String): TripIds? {
     return if (list.isEmpty()) null else TripIds(Mode.entries.first { it.code == mode }, list)
 }
 
-/** The trip of a link somewhere in a text, as another app shares it. */
-fun sharedTrip(text: String): TripIds? = SHARED.find(text)?.value
-    ?.replace("%3B", ";", ignoreCase = true)?.replace("%2C", ",", ignoreCase = true)?.let(::decodeTrip)
+/** The trip of a link somewhere in a text, as another app shares it: some write the ";" and the "," in code. Any app can send one, of any length. */
+fun sharedTrip(text: String): TripIds? =
+    SHARED.find(text.replace("%3B", ";", ignoreCase = true).replace("%2C", ",", ignoreCase = true))?.value?.let(::decodeTrip)
 
 fun tripLink(trip: TripIds, english: Boolean) = "https://cabosolto.ocarroeletrico.com/${if (english) "en/" else ""}#${encodeTrip(trip)}"
 

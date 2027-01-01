@@ -343,6 +343,7 @@
     <string name="volta_plan">Planear uma volta</string>
     <string name="volta_home">Diz de onde sais, como vais e quanto tempo tens. Eu marco-te as paragens por caçar e trago-te de volta.</string>
     <string name="volta_go_on">Continuar a volta</string>
+    <string name="volta_see">Ver a volta</string>
     <string name="volta_progress">%1$d de %2$d feitas.</string>
     <string name="volta_start">De onde sais?</string>
     <string name="volta_here">Usar a minha localização</string>

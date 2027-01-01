@@ -357,7 +357,12 @@ private fun VoltaHome(app: App) = Section(R.string.volta_plan) {
     val open = kept?.takeIf { k -> k.trip.ids.any { it !in k.marks } }
     Text(stringResource(R.string.volta_home))
     if (open != null) Text(stringResource(R.string.volta_progress, open.marks.count { it.value == Past.Done }, open.trip.ids.size), color = MaterialTheme.colorScheme.primary)
-    Button({ context.startActivity(Intent(context, VoltaActivity::class.java)) }) { Text(stringResource(if (open != null) R.string.volta_go_on else R.string.volta_plan)) }
+    Button({ context.startActivity(Intent(context, VoltaActivity::class.java)) }) { Text(stringResource(when {
+        open != null -> R.string.volta_go_on
+        // All seen to: it opens there still, with "new trip" under it.
+        kept != null -> R.string.volta_see
+        else -> R.string.volta_plan
+    })) }
 }
 
 @Composable

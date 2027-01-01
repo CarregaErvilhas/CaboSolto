@@ -61,7 +61,7 @@ class Streets(val roads: List<Road>, val water: List<List<DoubleArray>>) {
 
         /**
          * The tiles to draw a trip on: those around its middle, [metres] to each side, that are in the
-         * blocks the trip itself touches. None when it touches many.
+         * blocks the trip itself touches: those of the rectangle around it. None when they are many.
          *
          * A trip's start is private, and what is asked for says where it is. So which blocks those are,
          * and whether any is asked for, depends on [trip] alone, the bounds of its stops and its start,

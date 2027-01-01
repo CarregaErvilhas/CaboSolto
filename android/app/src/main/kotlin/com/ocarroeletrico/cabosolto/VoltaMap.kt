@@ -84,9 +84,11 @@ fun VoltaMap(state: RadarState, volta: Volta, start: Point?, marks: Map<String, 
     LaunchedEffect(tiles) { lifecycle.untilDone { context.app.streets.around(tiles, small).also { state.around = it }.missing.not() } }
     val base = state.base
     val around = state.around?.streets.orEmpty()
-    val scene = remember(volta, bounds, metres, base, around) {
+    val missing = state.around?.missing == true
+    val scene = remember(volta, bounds, metres, base, around, missing) {
         // The main roads of the country's map are simplified: beside the real ones, they would show twice.
-        val ground = base?.around(middle.lat, middle.lon, metres)?.let { if (around.isEmpty()) it else BaseMap(it.towns, emptyList()) }
+        // Until all the real ones are here, better twice than not at all.
+        val ground = base?.around(middle.lat, middle.lon, metres)?.let { if (around.isEmpty() || missing) it else BaseMap(it.towns, emptyList()) }
         Scene(Fix(middle.lat, middle.lon, null, null, 0.0, 0), metres, volta.stops.map { it.place to 0.0 }, null, ground, around)
     }
 

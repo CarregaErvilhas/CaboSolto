@@ -73,10 +73,13 @@ class Store(context: Context) {
         }
     }
 
+    /** Null, too, for one that can't be read: it is only a trip, and the app has to open. */
     private fun readVolta(): Kept? = prefs.getString("volta", null)?.let {
-        val o = JSONObject(it)
-        val marks = o.getJSONObject("marks")
-        decodeTrip(o.getString("trip"))?.let { trip -> Kept(trip, marks.keys().asSequence().associateWith { id -> Past.valueOf(marks.getString(id)) }) }
+        runCatching {
+            val o = JSONObject(it)
+            val marks = o.getJSONObject("marks")
+            decodeTrip(o.getString("trip"))?.let { trip -> Kept(trip, marks.keys().asSequence().associateWith { id -> Past.valueOf(marks.getString(id)) }) }
+        }.getOrNull()
     }
 
     /** An answer not sent yet, by its question: the phone may close the app while the person signs in. */

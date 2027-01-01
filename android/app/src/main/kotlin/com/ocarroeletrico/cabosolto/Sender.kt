@@ -445,11 +445,14 @@ class Sender(private val app: App) {
                 for ((i, photo) in ready.withIndex()) {
                     going = Going(i + 1, ready.size)
                     photo.refusal = null
-                    val why = try { sendOne(photo) } catch (_: IOException) { Refusal.NotMade } catch (_: OutOfMemoryError) { Refusal.NotMade }
+                    var token = app.account.token()
+                    var why = trySending(photo, token)
+                    // Signed in again meanwhile, to answer a question: the token it went with was revoked.
+                    if (why == Refusal.SignIn) app.account.token()?.takeIf { it != token }?.let { token = it; why = trySending(photo, it) }
                     photo.refusal = why
                     if (why == null) continue
                     if (failed == null) failed = photo
-                    if (why == Refusal.SignIn) app.account.expired()
+                    if (why == Refusal.SignIn) app.account.expired(token)
                     if (why.stops) break
                 }
             } finally {
@@ -473,9 +476,12 @@ class Sender(private val app: App) {
         return ask()
     }
 
+    private suspend fun trySending(photo: Photo, token: String?): Refusal? =
+        if (token == null) Refusal.SignIn
+        else try { sendOne(photo, token) } catch (_: IOException) { Refusal.NotMade } catch (_: OutOfMemoryError) { Refusal.NotMade }
+
     /** Null when it is there. */
-    private suspend fun sendOne(photo: Photo): Refusal? {
-        val token = app.account.token() ?: return Refusal.SignIn
+    private suspend fun sendOne(photo: Photo, token: String): Refusal? {
         val draft = photo.draft!!
         val spot = draft.spot!!
         val at = photo.meta.at
