@@ -126,7 +126,7 @@
     <string name="language">Language (Idioma)</string>
     <string name="language_system">System default</string>
 
-    <string name="footer">Alerts and the map never send your exact location anywhere. When you send photos, olh\'o\'posto gets where each was taken and, if you use “Near me”, your location rounded to about 100 m. Charger data from olh\'o\'posto and Postos PT.</string>
+    <string name="footer">Alerts, maps and trips never send your exact location anywhere, except to the maps app you open. When you send photos, olh\'o\'posto gets where each was taken and, if you use “Near me”, your location rounded to about 100 m. Charger data from olh\'o\'posto and Postos PT.</string>
     <string name="open_site">Go to the Cabo Solto website</string>
     <string name="version">Version %1$s</string>
 
@@ -164,14 +164,14 @@
         <item quantity="other">You have %1$d photos to send.</item>
     </plurals>
     <string name="sign_in_title">Sign in to send photos</string>
-    <string name="sign_in_text">You need an OpenStreetMap account, which is free. You sign in with your phone\'s browser, so the app never sees your password. Everything else here works without an account.</string>
-    <string name="sign_in_kept">The app keeps your name on the phone, and a key that can only send photos. Sign out whenever you like.</string>
+    <string name="sign_in_text">You need an OpenStreetMap account, which is free. You sign in with your phone\'s browser, so the app never sees your password. You only need an account to send photos and answers.</string>
+    <string name="sign_in_kept">The app keeps your name on the phone, and a key that can only send photos and comment on chargers, which is how you answer. Sign out whenever you like.</string>
     <string name="sign_in_photos_wait">The photos you chose are waiting, with everything you filled in.</string>
     <string name="sign_in">Sign in with OpenStreetMap</string>
     <string name="sign_in_cancelled">You didn\'t sign in.</string>
     <string name="sign_in_failed">Couldn\'t sign in. Check your connection and try again.</string>
     <string name="sign_in_full">You already have the most active tokens olh\'o\'posto allows. Revoke one on your account page, then try again.</string>
-    <string name="sign_in_ended">olh\'o\'posto no longer recognises your sign-in. Sign in again to send the photos.</string>
+    <string name="sign_in_ended">olh\'o\'posto no longer recognises your sign-in. Sign in again.</string>
     <string name="sign_out">Sign out</string>
     <string name="sign_out_here_only">You\'re signed out on this phone, but olh\'o\'posto couldn\'t be told. Revoke “Cabo Solto (Android)” on your account page on the site.</string>
     <string name="account">Account</string>
@@ -344,4 +344,98 @@
     <string name="refused_other">The photo didn\'t pass olh\'o\'posto\'s checks. Remove it and choose it again.</string>
     <string name="refused_unreadable">Couldn\'t open this photo. It has to be a JPEG, PNG or HEIC of up to 40 MB.</string>
     <string name="refused_not_made">Couldn\'t prepare the photo on this phone. Try again.</string>
+
+    <!-- The round trip. The same words as the site's (volta-ui.js). -->
+    <string name="volta_plan">Plan a trip</string>
+    <string name="volta_home">Say where you start, how you\'re travelling and how long you\'ve got. Get a round trip past chargers that need a photo or an answer.</string>
+    <string name="volta_go_on">Carry on with your trip</string>
+    <string name="volta_see">See your trip</string>
+    <string name="volta_progress">%1$d of %2$d done.</string>
+    <string name="volta_start">Where do you start?</string>
+    <string name="volta_here">Use my location</string>
+    <string name="volta_here_ok">You start from where you are.</string>
+    <string name="volta_type">Or a town, address or coordinates</string>
+    <string name="volta_private">Your starting point stays on your phone: it isn\'t saved, or in the link you share. Only your maps app gets it, if you open the whole trip or the way back there. If you type a town or address, OpenStreetMap looks it up.</string>
+    <string name="volta_private_area">To draw the streets, our server only learns the area, in squares about 15 km wide.</string>
+    <string name="volta_how">How are you going?</string>
+    <string name="volta_foot">On foot</string>
+    <string name="volta_micro">Micro mobility</string>
+    <string name="volta_car">Motorised</string>
+    <string name="volta_time">How long have you got?</string>
+    <string name="volta_km">Maximum kilometres (optional)</string>
+    <string name="volta_go">Play</string>
+    <string name="volta_planning">Preparing…</string>
+    <string name="volta_where">Say where you start: use your location or type a place.</string>
+    <string name="volta_not_found">Couldn\'t find that place. Try another name, or coordinates.</string>
+    <string name="volta_no_fix">Couldn\'t tell where you are. Type the place instead.</string>
+    <string name="volta_bad_km">Type a number between 1 and 300.</string>
+    <string name="volta_none">There\'s nothing to photograph or check that fits in that time. Try longer, or another starting point.</string>
+    <string name="volta_open">Open trip</string>
+    <string name="volta_bad_link">There\'s no trip in that link.</string>
+    <string name="volta_title">Your trip</string>
+    <string name="volta_sum">%1$s, about %2$s and %3$s, back to where you started.</string>
+    <string name="volta_approx">Distances and times are approximate.</string>
+    <string name="volta_safe">If you drive, park before you pick up your phone.</string>
+    <string name="volta_no_start">This trip has no starting point: links don\'t carry it, and it isn\'t saved.</string>
+    <string name="volta_all_done">Trip complete. Thank you!</string>
+    <string name="volta_map">Map of the trip. The list below has the same stops.</string>
+    <string name="volta_straight">The lines between stops are straight, not along the streets.</string>
+    <string name="volta_leg">%1$s, %2$s</string>
+    <string name="volta_next">Next: %1$s</string>
+    <string name="volta_done">Done</string>
+    <string name="volta_skipped">Skipped</string>
+    <string name="volta_skip">Skip</string>
+    <string name="volta_undo">Undo</string>
+    <string name="volta_more">Options</string>
+    <string name="volta_of">%1$s: %2$s</string>
+    <string name="volta_page">See the page</string>
+    <string name="volta_maybe">There may be no charger here.</string>
+    <string name="volta_start_mark">Start</string>
+    <string name="volta_back_leg">From the last stop to the start: %1$s, %2$s.</string>
+    <string name="volta_back">Back to the start</string>
+    <string name="volta_whole">Open it all in Google Maps</string>
+    <string name="volta_whole_part">Google Maps, part %1$d of %2$d</string>
+    <string name="volta_whole_note">If it opens in the browser rather than the app, Google Maps only shows three stops.</string>
+    <string name="volta_share">Share</string>
+    <string name="volta_share_title">Cabo Solto — Caça aos Postos #caçaaospostos</string>
+    <string name="volta_share_help">The link only has the stops. It opens on the website or, on Android 15 or later, in the app.</string>
+    <string name="volta_new">New game</string>
+    <string name="hours">%1$d h</string>
+    <string name="hours_minutes">%1$d h %2$s</string>
+    <plurals name="volta_stops">
+        <item quantity="one">%1$d stop</item>
+        <item quantity="other">%1$d stops</item>
+    </plurals>
+    <plurals name="volta_gone">
+        <item quantity="one">%1$d of the stops no longer needs anything.</item>
+        <item quantity="other">%1$d of the stops no longer need anything.</item>
+    </plurals>
+
+    <!-- Answering. -->
+    <string name="question">What we need to know</string>
+    <string name="question_osm">Note on OpenStreetMap</string>
+    <string name="question_by">Note by %1$s on the Caça aos Postos map</string>
+    <string name="answer_closed">This question is no longer open, but you can still say what you saw.</string>
+    <string name="answer_page">See the charger\'s page</string>
+    <string name="answer_yours">Your answer</string>
+    <string name="answer_length">%1$d of %2$d characters</string>
+    <string name="answer_public">It goes in the charger\'s comments on olh\'o\'posto, for everyone to see, under your name: %1$s. If it\'s your first comment, a moderator sees it first.</string>
+    <string name="answer_send">Send answer</string>
+    <string name="answer_rules">Comment rules</string>
+    <string name="answer_published">Answer published. Thank you!</string>
+    <string name="answer_waiting">Answer received. Thank you! A moderator sees it before it shows on the site.</string>
+    <string name="answer_points">If a moderator accepts it, it earns a point.</string>
+    <string name="answer_again">Add another</string>
+    <string name="my_answers">My comments</string>
+    <string name="unanswered_daily">You\'ve made 10 comments in the last 24 hours. Your answer stays here: send it later.</string>
+    <string name="unanswered_gone">This charger no longer takes comments.</string>
+    <string name="unanswered_text">Write between 1 and 1000 characters.</string>
+    <string name="unanswered_unavailable">olh\'o\'posto can\'t keep answers right now. Yours stays here: try again later.</string>
+    <string name="unanswered_failed">Couldn\'t send the answer. Check your connection and try again.</string>
+    <string name="sign_in_answer_title">Sign in to answer</string>
+    <string name="sign_in_again_title">Sign in again to answer</string>
+    <string name="sign_in_again_text">When you signed in, the app only sent photos, and that\'s all you allowed. To answer, allow comments too. Photos keep working even if you don\'t.</string>
+    <string name="sign_in_answer_waits">What you\'ve written is waiting.</string>
+    <string name="sign_in_after_photos">Photos are being sent. Wait until they\'re done to sign in again.</string>
+    <string name="sign_in_no_answers">olh\'o\'posto doesn\'t take answers from the app yet. Answer on the charger\'s page.</string>
 </resources>

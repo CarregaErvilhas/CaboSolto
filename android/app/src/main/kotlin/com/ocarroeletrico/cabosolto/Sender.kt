@@ -33,13 +33,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.net.URLEncoder
 
@@ -200,16 +195,7 @@ class Sender(private val app: App) {
     /** Needs the location permission. About 100 m of it goes to olh'o'posto; the distances are worked out here. */
     fun nearMe() = look {
         said = Say(R.string.place_locating)
-        var best: com.ocarroeletrico.core.Fix? = null
-        var off = false
-        try {
-            withTimeoutOrNull(12_000) {
-                here(app).onEach { off = it.off }.map { it.fix }.filterNotNull().onEach { best = it }.first { it.accuracy in 1.0..50.0 }
-            }
-        } catch (_: SecurityException) {
-            // Only the approximate location was allowed, and this Android needs the exact one.
-        }
-        val fix = best
+        val (fix, off) = locate(app)
         if (fix == null) said = Say(if (off) R.string.gps_off else R.string.place_no_fix)
         else Point(fix.lat, fix.lon).let { list(Find(nearQuery(it), it, near = true, here = true)) }
     }
@@ -459,11 +445,14 @@ class Sender(private val app: App) {
                 for ((i, photo) in ready.withIndex()) {
                     going = Going(i + 1, ready.size)
                     photo.refusal = null
-                    val why = try { sendOne(photo) } catch (_: IOException) { Refusal.NotMade } catch (_: OutOfMemoryError) { Refusal.NotMade }
+                    var token = app.account.token()
+                    var why = trySending(photo, token)
+                    // Signed in again meanwhile, to answer a question: the token it went with was revoked.
+                    if (why == Refusal.SignIn) app.account.token()?.takeIf { it != token }?.let { token = it; why = trySending(photo, it) }
                     photo.refusal = why
                     if (why == null) continue
                     if (failed == null) failed = photo
-                    if (why == Refusal.SignIn) app.account.expired()
+                    if (why == Refusal.SignIn) app.account.expired(token)
                     if (why.stops) break
                 }
             } finally {
@@ -487,9 +476,12 @@ class Sender(private val app: App) {
         return ask()
     }
 
+    private suspend fun trySending(photo: Photo, token: String?): Refusal? =
+        if (token == null) Refusal.SignIn
+        else try { sendOne(photo, token) } catch (_: IOException) { Refusal.NotMade } catch (_: OutOfMemoryError) { Refusal.NotMade }
+
     /** Null when it is there. */
-    private suspend fun sendOne(photo: Photo): Refusal? {
-        val token = app.account.token() ?: return Refusal.SignIn
+    private suspend fun sendOne(photo: Photo, token: String): Refusal? {
         val draft = photo.draft!!
         val spot = draft.spot!!
         val at = photo.meta.at

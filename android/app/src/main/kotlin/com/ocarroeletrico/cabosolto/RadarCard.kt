@@ -86,7 +86,6 @@ import com.ocarroeletrico.core.Place
 import com.ocarroeletrico.core.Road
 import com.ocarroeletrico.core.STREETS_M
 import com.ocarroeletrico.core.Streets
-import com.ocarroeletrico.core.answerLinks
 import com.ocarroeletrico.core.linksFor
 import com.ocarroeletrico.core.metresBetween
 import kotlinx.coroutines.Dispatchers
@@ -113,7 +112,7 @@ private const val MAX_RETRY_MS = 10 * 60_000L
 private const val FAR_M = 300_000.0
 
 /** Tries again in a while, and then less and less often, but only while the app is on screen. */
-private suspend fun Lifecycle.untilDone(attempt: suspend () -> Boolean) {
+internal suspend fun Lifecycle.untilDone(attempt: suspend () -> Boolean) {
     var done = false
     repeatOnLifecycle(Lifecycle.State.STARTED) {
         var wait = RETRY_MS
@@ -229,7 +228,6 @@ private fun Shown(s: Scene, shown: Pair<Place, Double>, isNearest: Boolean) {
     val context = LocalContext.current
     val (place, away) = shown
     val links = remember(place.id) { linksFor(place.id, Alerts.english(context)) }
-    val answers = remember(place) { answerLinks(place.asks.map { it.id }, Alerts.english(context)) }
     val others = s.places.count { (p, _) -> p.id != place.id && metresBetween(p.lat, p.lon, place.lat, place.lon) <= AlertEngine.SAME_SPOT_M }
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { context.go(Alerts.open(links.page)) }) {
         if (isNearest) Text(stringResource(R.string.map_nearest), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
@@ -240,29 +238,29 @@ private fun Shown(s: Scene, shown: Pair<Place, Double>, isNearest: Boolean) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Photos and answers are for when the car has stopped.
         if ((s.fix.speed ?: 0.0) < AlertEngine.MOVING_MPS) {
-            SendButtons(place.id.takeIf { place.photo }, answers)
+            SendButtons(place.id.takeIf { place.photo }, place.asks.map { it.id })
         }
         FilledTonalButton({ context.go(Alerts.navigate(place.lat, place.lon, place.title(context))) }) { Text(stringResource(R.string.navigate)) }
     }
 }
 
-/** In the colour of what each one sends. [photo]: the place that wants one, sent from the app. As on the site, one for each question, numbered when there are more. */
+/** In the colour of what each one sends. [photo]: the place that wants one. [asks]: the ids of its questions, a button for each as on the site, numbered when there are more. */
 @Composable
-fun SendButtons(photo: String?, answers: List<String>) {
+fun SendButtons(photo: String?, asks: List<String>) {
     val context = LocalContext.current
     if (photo != null) Button({ context.startActivity(SendActivity.intent(context, photo)) }, colors = ButtonDefaults.buttonColors(NeedColours.photo, NeedColours.onPhoto)) {
         Text(stringResource(R.string.send_photo))
     }
-    answers.forEachIndexed { i, link ->
-        Button({ context.go(Alerts.open(link)) }, colors = ButtonDefaults.buttonColors(NeedColours.answer, NeedColours.onAnswer)) {
-            Text(stringResource(R.string.answer) + if (answers.size > 1) " ${i + 1}" else "")
+    asks.forEachIndexed { i, id ->
+        Button({ context.startActivity(AnswerActivity.intent(context, id)) }, colors = ButtonDefaults.buttonColors(NeedColours.answer, NeedColours.onAnswer)) {
+            Text(stringResource(R.string.answer) + if (asks.size > 1) " ${i + 1}" else "")
         }
     }
 }
 
 /** What each colour on the map asks for. */
 @Composable
-private fun Legend() = FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+internal fun Legend() = FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
     for ((text, photo, answer) in listOf(Triple(R.string.legend_photo, true, false), Triple(R.string.legend_answer, false, true), Triple(R.string.legend_both, true, true))) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(14.dp)) { need(center, 6.dp.toPx(), photo, answer) }
@@ -279,7 +277,7 @@ private fun DrawScope.need(at: Offset, r: Float, photo: Boolean, answer: Boolean
 }
 
 /** Everything the picture of the map depends on. */
-private data class Sheet(
+internal data class Sheet(
     val scene: Scene, val side: Int, val ground: MapColours, val colours: ColorScheme, val type: Typography,
     val density: Density, val fonts: FontFamily.Resolver, val north: String, val rings: List<String>,
 )
@@ -379,8 +377,8 @@ private fun Radar(state: RadarState, scene: Scene, metres: Int, shown: String?, 
     }
 }
 
-/** The land, the roads, the rings and the names. The chargers are left for the screen, where they answer to taps. */
-private fun Sheet.draw(): Picture {
+/** The land, the roads, the rings if they have names, and the names. The chargers are left for the screen, where they answer to taps. */
+internal fun Sheet.draw(): Picture {
     val image = ImageBitmap(side, side)
     val side = side.toFloat()
     val measurer = TextMeasurer(fonts, density, LayoutDirection.Ltr, 0)
@@ -399,7 +397,7 @@ private fun Sheet.draw(): Picture {
                 if (rank == 0) ground.motorway else if (rank == 4) ground.street else ground.road, style = Stroke(wide.toPx()),
             )
         }
-        for (i in 1..4) drawCircle(colours.primary.copy(alpha = if (i % 2 == 0) 0.45f else 0.2f), side / 2 * i / 4 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
+        if (rings.isNotEmpty()) for (i in 1..4) drawCircle(colours.primary.copy(alpha = if (i % 2 == 0) 0.45f else 0.2f), side / 2 * i / 4 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
 
         val taken = marks.mapTo(mutableListOf()) { Rect(it.at, it.radius.toPx() + 2.dp.toPx()) }
         // Each distance goes on its ring, wherever around it no charger is.
@@ -445,7 +443,7 @@ private fun Scene.marks(side: Float, gap: Float): List<Mark> {
     return marks
 }
 
-private fun Scene.at(lat: Double, lon: Double, side: Float): Offset {
+internal fun Scene.at(lat: Double, lon: Double, side: Float): Offset {
     val scale = side / 2 / metres
     return Offset((side / 2 + centre.east(lon) * scale).toFloat(), (side / 2 - centre.north(lat) * scale).toFloat())
 }

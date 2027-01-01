@@ -59,6 +59,10 @@ object Api {
 
     suspend fun revoke(token: String) = ask("DELETE", "/auth/app/token", token)
 
+    /** [station]: the question's own id, never its place's. */
+    suspend fun answer(token: String, station: String, body: String) =
+        ask("POST", "/api/v1/stations/${URLEncoder.encode(station, "UTF-8")}/comments", token, "application/json", body.toByteArray())
+
     suspend fun sendLarge(token: String, jpeg: ByteArray) = ask("POST", "/api/v1/photos/large", token, "image/jpeg", jpeg, 60_000)
 
     /** [files]: the photo in three sizes, by the names the server gives them. */

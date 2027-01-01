@@ -8,7 +8,7 @@ O cálculo da volta corre no dispositivo do utilizador: o ponto de partida nunca
 
 - [Jogar (PT)](https://cabosolto.ocarroeletrico.com/): planear uma volta de Caça aos Postos em português
 - [Play (EN)](https://cabosolto.ocarroeletrico.com/en/): plan a Caça aos Postos trip in English
-- [App para Android](https://cabosolto.ocarroeletrico.com/android/): mapa dos postos por caçar, avisos em viagem e envio de fotos para o olh'o'posto, instalada a partir de um APK (EN: https://cabosolto.ocarroeletrico.com/en/android/)
+- [App para Android](https://cabosolto.ocarroeletrico.com/android/): mapa dos postos por caçar, voltas planeadas, avisos em viagem e envio de fotos e respostas para o olh'o'posto, instalada a partir de um APK (EN: https://cabosolto.ocarroeletrico.com/en/android/)
 - [O grupo](https://cabosolto.ocarroeletrico.com/grupo/): todos os sites do grupo O Carro Elétrico
 - [Privacidade](https://cabosolto.ocarroeletrico.com/privacidade/): o que fica no navegador e o que nunca sai do telemóvel
 

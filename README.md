@@ -12,14 +12,14 @@
 | `volta.js` | Pure ES-module engine (no DOM, no network, no storage): reading the list of missions, route planning, link encoding/decoding, maps links, and MCP answer formatting | This site, `OlhaOPosto` MCP, `ohmigo-mcp` |
 | `volta-ui.js` | Page widget (`mount(root, { lang, geocode, streets, wantsStreets, load })`): form, the trip on the map, stop-by-stop list, map-app selector, progress marks, and shareable `#v1=...` links | This site |
 | `volta.css` | Styles for `volta-ui.js`, using theme CSS custom properties | This site |
-| `site/` | Static site assets (`site.css`, `boot.js`, `app.js`, `nominatim.js`, `streets.js`, `site.webmanifest`, `CNAME`, `robots.txt`, `llms.txt`, the `og-*.png` link-preview images, the `android-*.webp` screenshots of the app and the IndexNow key file) | GitHub Pages build |
+| `site/` | Static site assets (`site.css`, `boot.js`, `app.js`, `nominatim.js`, `streets.js`, `site.webmanifest`, `CNAME`, `robots.txt`, `llms.txt`, the `og-*.png` link-preview images, the `android-*.webp` screenshots of the app, `.well-known/assetlinks.json`, which lets the app open the links of shared trips, and the IndexNow key file) | GitHub Pages build |
 | `scripts/build-site.py` | Stdlib-only static site generator (builds PT/EN pages, the Android app's install page (`/android/`), group page from `brand/group.json`, `sitemap.xml`, and validates strict CSP) | CI and Pages deploy |
 | `scripts/make-og-image.py` | Draws `site/og-pt.png` and `site/og-en.png` with a local Chromium. Run by hand when the mascot or the text changes | Nobody at build time |
-| `android/` | Prototype Android app: silent alerts for places ahead that need a photo or an answer, and sending the photos to olh'o'posto. Its own Gradle build, see [`android/README.md`](android/README.md) | People who install the APK |
+| `android/` | Prototype Android app: silent alerts for places ahead that need a photo or an answer, the round trip as on the site, and sending photos and answers to olh'o'posto. Its own Gradle build, see [`android/README.md`](android/README.md) | People who install the APK |
 | `brand/` | Git submodule of [CarregaErvilhas/Brand](https://github.com/CarregaErvilhas/Brand) (Nunito font, group data, mascots, `install.js`, `vizinho.js`) | Site build |
 | `SHA256SUMS` | SHA-256 digests of `volta.js`, `volta-ui.js`, and `volta.css` | `check.py` |
 | `check.py` | Stdlib-only verifier for the kit, a built site (`--against <dir>`) or the code that shows the game elsewhere (`--client <file>…`) | CI here and in the MCP consumers |
-| `test/` | Node test suite (`volta.test.mjs`, `volta-ui.test.mjs`, `streets.test.mjs`, `nominatim.test.mjs`, fake DOM `dom.mjs`). `fixtures/missions.json` is a list with what a client might be tempted to leave out or rename: every reader is tested on it | CI, the Android app's tests and the MCP consumers |
+| `test/` | Node test suite (`volta.test.mjs`, `volta-ui.test.mjs`, `trips.test.mjs`, `streets.test.mjs`, `nominatim.test.mjs`, fake DOM `dom.mjs`). `fixtures/missions.json` is a list with what a client might be tempted to leave out or rename: every reader is tested on it. `fixtures/trips.json` has trips, links and typed starts with what `volta.js` and the page answer to each: the Android app's Kotlin has to give the same. `node test/make-trips.mjs` writes it again when the engine changes on purpose | CI, the Android app's tests and the MCP consumers |
 
 ## Local development & checks
 

@@ -3,6 +3,9 @@ package com.ocarroeletrico.cabosolto
 import android.content.Context
 import androidx.core.content.edit
 import com.ocarroeletrico.core.AlertSettings
+import com.ocarroeletrico.core.TripIds
+import com.ocarroeletrico.core.decodeTrip
+import com.ocarroeletrico.core.encodeTrip
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,9 +22,17 @@ data class Given(
     val lat: Double, val lon: Double, val timeMs: Long,
 )
 
+/** What became of a stop. */
+enum class Past { Done, Skipped }
+
+/** A trip as it is kept: [marks] by the id of the stop. */
+data class Kept(val trip: TripIds, val marks: Map<String, Past> = emptyMap())
+
 /** Everything kept on the phone, and nothing about where the person has been but the alerts. */
 class Store(context: Context) {
     private val prefs = context.getSharedPreferences("cabosolto", Context.MODE_PRIVATE)
+
+    private val drafts = context.getSharedPreferences("answers", Context.MODE_PRIVATE)
 
     private val _settings = MutableStateFlow(readSettings())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
@@ -49,6 +60,31 @@ class Store(context: Context) {
         _given.update { old -> (listOf(g) + old.filter { it.id != g.id }).take(MAX_GIVEN) }
         writeGiven()
     }
+
+    private val _volta = MutableStateFlow(readVolta())
+    /** The last trip, to go on with: its stops and what was done, and never where it starts. */
+    val volta: StateFlow<Kept?> = _volta.asStateFlow()
+
+    fun keep(volta: Kept?) {
+        _volta.value = volta
+        prefs.edit {
+            if (volta == null) remove("volta") else putString("volta", JSONObject().put("trip", encodeTrip(volta.trip))
+                .put("marks", JSONObject(volta.marks.mapValues { it.value.name })).toString())
+        }
+    }
+
+    /** Null, too, for one that can't be read: it is only a trip, and the app has to open. */
+    private fun readVolta(): Kept? = prefs.getString("volta", null)?.let {
+        runCatching {
+            val o = JSONObject(it)
+            val marks = o.getJSONObject("marks")
+            decodeTrip(o.getString("trip"))?.let { trip -> Kept(trip, marks.keys().asSequence().associateWith { id -> Past.valueOf(marks.getString(id)) }) }
+        }.getOrNull()
+    }
+
+    /** An answer not sent yet, by its question: the phone may close the app while the person signs in. */
+    fun draft(id: String): String = drafts.getString(id, "")!!
+    fun draft(id: String, text: String) = drafts.edit { if (text.isBlank()) remove(id) else putString(id, text) }
 
     fun clearGiven() {
         _given.value = emptyList()

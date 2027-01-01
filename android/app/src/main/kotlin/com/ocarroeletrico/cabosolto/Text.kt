@@ -4,6 +4,7 @@ import android.content.Context
 import android.icu.text.RelativeDateTimeFormatter
 import com.ocarroeletrico.core.Alert
 import com.ocarroeletrico.core.Place
+import java.math.RoundingMode
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
@@ -24,6 +25,23 @@ fun steps(context: Context, metres: Double): String =
 fun duration(context: Context, seconds: Int): String =
     if (seconds < 55) context.getString(R.string.seconds, ((seconds / 5.0).roundToInt() * 5).coerceAtLeast(5))
     else context.getString(R.string.minutes, (seconds / 60.0).roundToInt())
+
+/** As the site has them: "1.3 km", "14 km". */
+fun kilometres(context: Context, km: Double): String {
+    val x = km.coerceAtLeast(0.1)
+    val f = NumberFormat.getInstance(locale(context))
+    f.maximumFractionDigits = if (x < 10) 1 else 0
+    f.roundingMode = RoundingMode.HALF_UP
+    return "${f.format(x)} km"
+}
+
+/** "45 min", "2 h", "2 h 05". */
+fun span(context: Context, minutes: Double): String {
+    val n = minutes.roundToInt().coerceAtLeast(1)
+    return if (n < 60) context.getString(R.string.minutes, n)
+    else if (n % 60 == 0) context.getString(R.string.hours, n / 60)
+    else context.getString(R.string.hours_minutes, n / 60, "%02d".format(Locale.ROOT, n % 60))
+}
 
 private fun locale(context: Context) = Locale.forLanguageTag(context.getString(R.string.lang))
 

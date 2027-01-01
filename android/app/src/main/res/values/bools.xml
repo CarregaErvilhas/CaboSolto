@@ -1,0 +1,4 @@
+<resources>
+    <!-- Whether Android can tell a trip's link from the rest of the site. -->
+    <bool name="trip_links">false</bool>
+</resources>

@@ -26,92 +26,126 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** [name]: who is signed in, or null. [note]: what to say about the last try, a string of the app. */
-data class Person(val name: String? = null, val busy: Boolean = false, val note: Int? = null)
+/** [name]: who is signed in, or null. [answers]: and the app may answer for them; signed in before 0.8.0, it may only send photos. [note]: what to say about the last try, a string of the app. */
+data class Person(val name: String? = null, val answers: Boolean = false, val busy: Boolean = false, val note: Int? = null)
 
 /**
- * Signing in to olh'o'posto, only to send photos. It happens in the phone's browser, with
- * OpenStreetMap: the app never sees a password. It gets a token that can only send photos, kept
+ * Signing in to olh'o'posto, only to send photos and answers. It happens in the phone's browser, with
+ * OpenStreetMap: the app never sees a password. It gets a token that can only do that, kept
  * encrypted with a key that never leaves the phone's Keystore.
  */
 class Account(private val app: App) {
     private val prefs = app.getSharedPreferences("account", Context.MODE_PRIVATE)
-    private val _state = MutableStateFlow(Person(if (token() != null) prefs.getString("name", null) else null))
+    private val _state = MutableStateFlow(if (token() != null) Person(prefs.getString("name", null), prefs.getBoolean("answers", false)) else Person())
     val state: StateFlow<Person> = _state.asStateFlow()
+    /** Goes up with each sign-out: a sign-in that was still on its way then counts for nothing. */
+    private var signOuts = 0
 
-    /** Opens the browser. Kept until it comes back, which may be after Android closed the app. */
-    fun signIn(context: Context) {
+    /** Where a sign-in goes back to: the question being answered, or null for the photos. */
+    class Back(val answering: String?)
+
+    /**
+     * Opens the browser. Kept until it comes back, which may be after Android closed the app: then to
+     * the photos, or to the question [answering]. Who is signed in stays so until there is a new token.
+     */
+    fun signIn(context: Context, answering: String? = null) {
         val verifier = random(48)
         val state = random(16)
-        prefs.edit(commit = true) { putString("verifier", verifier); putString("state", state) }
+        prefs.edit(commit = true) { putString("verifier", verifier); putString("state", state); putString("answering", answering) }
         _state.update { it.copy(note = null) }
         val url = "${Api.site}/auth/app".toUri().buildUpon()
             .appendQueryParameter("redirect_uri", REDIRECT)
             .appendQueryParameter("state", state)
             .appendQueryParameter("code_challenge", base64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())))
             .appendQueryParameter("code_challenge_method", "S256")
+            .appendQueryParameter("scope", "photos:send $ANSWER")
             .appendQueryParameter("lang", if (Alerts.english(context)) "en" else "pt")
             .build()
         // In a tab over the app, in the browsers that have them, with the sign-in the person already has there.
         context.go(Intent(Intent.ACTION_VIEW, url).putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) }))
     }
 
-    /** The browser is back. Any app can send this: only the answer to our own question counts, once. */
-    fun finish(answer: Uri) {
+    /** The browser is back. Any app can send this: only the answer to our own question counts, once. Null for any other. */
+    fun finish(answer: Uri): Back? {
         val verifier = prefs.getString("verifier", null)
-        if (verifier == null || answer.getQueryParameter("state") != prefs.getString("state", null)) return
-        prefs.edit(commit = true) { remove("verifier"); remove("state") }
+        if (verifier == null || answer.getQueryParameter("state") != prefs.getString("state", null)) return null
+        val back = Back(prefs.getString("answering", null))
+        prefs.edit(commit = true) { remove("verifier"); remove("state"); remove("answering") }
         val code = answer.getQueryParameter("code")
         if (code == null) {
             _state.update { it.copy(note = R.string.sign_in_cancelled) }
-            return
+            return back
         }
+        val before = synchronized(this) { signOuts }
         _state.update { it.copy(busy = true, note = null) }
         app.scope.launch {
-            _state.value = try {
+            // What went wrong leaves the person as they were: they may be signed in already, to send photos.
+            fun failed(note: Int) = synchronized(this@Account) { if (signOuts == before) _state.update { it.copy(busy = false, note = note) } }
+            try {
                 val a = Api.swapCode(code, verifier, REDIRECT)
                 val token = answerField(a.body, "token")
-                when {
-                    a.status == 409 -> Person(note = R.string.sign_in_full)
-                    !a.ok || token == null -> Person(note = R.string.sign_in_failed)
-                    else -> {
-                        val name = answerField(a.body, "name").orEmpty()
-                        keep(token, name)
-                        Person(name)
+                if (a.status == 409) return@launch failed(R.string.sign_in_full)
+                if (!a.ok || token == null) return@launch failed(R.string.sign_in_failed)
+                val new = Person(answerField(a.body, "name").orEmpty(), answerField(a.body, "scope").orEmpty().split(" ").contains(ANSWER))
+                // The one nobody uses any more: the old one or, if the person signed out meanwhile, this one.
+                val spare = synchronized(this@Account) {
+                    if (signOuts != before) token
+                    else {
+                        val old = token()
+                        val kept = keep(token, new)
+                        _state.value = if (new.answers) new else new.copy(note = R.string.sign_in_no_answers)
+                        // Not on the disk, the app starts with the old one next time: it has to be good still.
+                        old.takeIf { kept }
                     }
                 }
+                // Or it would take one of the few that an account can have. If this fails, it is on their account page.
+                if (spare != null) try { Api.revoke(spare) } catch (_: IOException) { }
             } catch (_: IOException) {
-                Person(note = R.string.sign_in_failed)
+                failed(R.string.sign_in_failed)
             } catch (_: GeneralSecurityException) {
-                Person(note = R.string.sign_in_failed)
+                failed(R.string.sign_in_failed)
             }
         }
+        return back
     }
 
     /** Here at once, and on olh'o'posto if it answers: otherwise the person can do it there. */
     fun signOut() {
-        val token = token()
-        forget(null)
+        val token = synchronized(this) {
+            signOuts++
+            token().also {
+                prefs.edit(commit = true) { clear() }
+                _state.value = Person()
+            }
+        }
         if (token != null) app.scope.launch {
             val done = try { Api.revoke(token).ok } catch (_: IOException) { false }
             if (!done) _state.update { it.copy(note = R.string.sign_out_here_only) }
         }
     }
 
-    /** olh'o'posto no longer takes the token: revoked there, or a year old. */
-    fun expired() = forget(R.string.sign_in_ended)
-
-    private fun forget(note: Int?) {
-        prefs.edit(commit = true) { clear() }
-        _state.value = Person(note = note)
+    /** olh'o'posto says [token] may not answer, whatever the app thought. */
+    @Synchronized fun mayNotAnswer(token: String) {
+        if (token != token()) return
+        prefs.edit { putBoolean("answers", false) }
+        _state.update { it.copy(answers = false) }
     }
 
-    private fun keep(token: String, name: String) {
+    /** olh'o'posto no longer takes [token]: revoked there, or a year old. Or there is none that can be read. One that took its place since stays. */
+    @Synchronized fun expired(token: String?) {
+        if (token != token()) return
+        prefs.edit(commit = true) { remove("token"); remove("name"); remove("answers") }
+        _state.update { Person(busy = it.busy, note = R.string.sign_in_ended) }
+    }
+
+    /** False when it could not be written: then it only lasts until the app is closed. */
+    private fun keep(token: String, person: Person): Boolean {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        prefs.edit(commit = true) {
-            putString("token", Base64.encodeToString(cipher.iv + cipher.doFinal(token.toByteArray()), Base64.NO_WRAP))
-            putString("name", name)
-        }
+        return prefs.edit()
+            .putString("token", Base64.encodeToString(cipher.iv + cipher.doFinal(token.toByteArray()), Base64.NO_WRAP))
+            .putString("name", person.name)
+            .putBoolean("answers", person.answers)
+            .commit()
     }
 
     /** Null when nobody is signed in, the phone lost the key, or what was kept is damaged. */
@@ -142,6 +176,7 @@ class Account(private val app: App) {
     private companion object {
         const val KEY = "olhaoposto"
         const val IV = 12
+        const val ANSWER = "comments:send"
         /** olh'o'posto has the same list (`src/appauth.ts`). */
         const val REDIRECT = "${BuildConfig.APPLICATION_ID}:/signed-in"
         fun base64(b: ByteArray): String = Base64.encodeToString(b, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
@@ -149,12 +184,13 @@ class Account(private val app: App) {
     }
 }
 
-/** Where the browser brings the answer. Shows nothing: it takes the person back to the photos, and closes the browser's tab. */
+/** Where the browser brings the answer. Shows nothing: it takes the person back to the photos or the question, and closes the browser's tab. */
 class SignInActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent.data?.let(app.account::finish)
-        startActivity(Intent(this, SendActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        intent.data?.let(app.account::finish)?.let { back ->
+            startActivity(back.answering?.let { AnswerActivity.intent(this, it) } ?: SendActivity.intent(this))
+        }
         finish()
     }
 }

@@ -63,9 +63,13 @@ STATIC_FILES = (
     "og-pt.png",
     "og-en.png",
     "android-map-pt.webp",
+    "android-trip-pt.webp",
     "android-send-pt.webp",
     "android-map-en.webp",
+    "android-trip-en.webp",
     "android-send-en.webp",
+    # Says the Android app may open the links of shared trips (TripLink in its manifest).
+    ".well-known/assetlinks.json",
     f"{INDEXNOW_KEY}.txt",
 )
 
@@ -122,16 +126,18 @@ T = {
             ("Mapa da volta", "Para desenhar as ruas por baixo da volta, o navegador pede ao nosso servidor (maptiles.ocarroeletrico.com) o mapa da zona, sempre em quadrados inteiros com cerca de 15 km de lado, ou maiores numa volta mais longa. Se a volta tocar em mais do que um quadrado, pede-os todos. Assim, o servidor fica a saber a zona da volta, mas não o ponto de partida nem as paragens. Como em qualquer pedido, recebe também o teu endereço IP. Mais ninguém recebe estes pedidos: o mapa é uma cópia nossa do OpenStreetMap. Se o navegador indicar que a poupança de dados está ligada, ou se usares as cores de alto contraste do sistema, não o pedimos e a volta aparece só em esquema."),
             ("Dados dos postos", "A página lê uma lista pública, sem cookies nem identificação: os sítios que precisam de uma foto ou de uma resposta, no olh'o'posto (olhaoposto.ocarroeletrico.com)."),
             ("Armazenamento local (localStorage)", "Guardamos apenas no teu navegador: o progresso e as paragens da última volta e a app de mapas escolhida (oce.volta), a preferência de tema (cabosolto.theme), o aviso de instalação PWA (cabosolto-install) e a rotação do widget de vizinhos (oce.vizinho.*). Não usamos cookies nem analítica."),
-            ("App para Android", "Para o mapa e os avisos, a tua posição exata nunca sai do telemóvel: a app descarrega a lista de postos inteira e compara-a aí. Para desenhar as ruas no mapa, pede ao nosso servidor (maptiles.ocarroeletrico.com) o mapa da zona, em quadrados com cerca de 15 km de lado. Podes desligar isso em «Mostrar as ruas». Nada disto precisa de conta, e a app não tem anúncios nem analítica. O ficheiro de instalação vem do GitHub, e é lá que a app vê, cerca de uma vez por dia, se há uma versão nova."),
-            ("App para Android: enviar fotos", "Só para enviar fotos é que precisas de conta, a do OpenStreetMap. Entras no navegador do telemóvel, e a app recebe do olh'o'posto o teu nome e uma chave que só serve para enviar fotos. Guarda-a cifrada no telemóvel, e sair da conta na app apaga-a. Se procurares um sítio «Perto de mim» ou perto da foto, o olh'o'posto recebe essa posição arredondada a cerca de 100 m. A app não pede acesso à galeria: só recebe as fotos que escolheres no Android. As caras são procuradas no telemóvel, e é lá que a foto é desfocada e limpa de todos os dados escondidos antes de sair. A data da foto segue à parte e é publicada com ela. A localização também segue, só para a moderação, e nunca é publicada. A partir daí vale a política de privacidade do olh'o'posto (olhaoposto.ocarroeletrico.com/privacidade)."),
+            ("App para Android", "Para os mapas, os avisos e a volta, a tua posição exata nunca sai do telemóvel: a app descarrega a lista de postos inteira e faz as contas aí. Para desenhar as ruas, pede ao nosso servidor (maptiles.ocarroeletrico.com) o mapa da zona, em quadrados com cerca de 15 km de lado. Podes desligar isso em «Mostrar as ruas». Nada disto precisa de conta, e a app não tem anúncios nem analítica. O ficheiro de instalação vem do GitHub, e é lá que a app vê, cerca de uma vez por dia, se há uma versão nova."),
+            ("App para Android: planear a volta", "É como aqui no site. O ponto de partida fica só na memória da app: não é guardado nem vai no link que partilhares, e só a app de mapas que abrires o recebe, se lá abrires a volta toda ou o caminho de regresso. Se escreveres uma terra ou morada, o telemóvel pergunta diretamente ao Nominatim do OpenStreetMap, só quando carregas em «Jogar»; coordenadas e ligações do Google Maps são lidas no telemóvel. As ruas pedem-se em quadrados inteiros, só os que a volta toca; se tocar em mais de quatro, não se pede nenhum. A app guarda no telemóvel as paragens da última volta e o que já fizeste."),
+            ("App para Android: enviar fotos e responder", "Só para enviar fotos e respostas é que precisas de conta, a do OpenStreetMap. Entras no navegador do telemóvel, e a app recebe do olh'o'posto o teu nome e uma chave que só serve para enviar fotos e comentar postos. Guarda-a cifrada no telemóvel, e sair da conta na app apaga-a. Uma resposta é um comentário no posto: pública, com o teu nome no olh'o'posto, e sem a tua posição. Enquanto não a enviares, o que escreveste fica guardado no telemóvel. Se procurares um sítio «Perto de mim» ou perto da foto, o olh'o'posto recebe essa posição arredondada a cerca de 100 m. A app não pede acesso à galeria: só recebe as fotos que escolheres no Android. As caras são procuradas no telemóvel, e é lá que a foto é desfocada e limpa de todos os dados escondidos antes de sair. A data da foto segue à parte e é publicada com ela. A localização também segue, só para a moderação, e nunca é publicada. A partir daí vale a política de privacidade do olh'o'posto (olhaoposto.ocarroeletrico.com/privacidade)."),
         ],
         "app_title": "App para Android | Cabo Solto — Caça aos Postos",
-        "app_desc": "Instala a app do Cabo Solto no Android: um mapa dos postos por caçar à tua volta, um aviso quando há um mais à frente e o envio das fotos para o olh'o'posto. Grátis.",
+        "app_desc": "Instala a app do Cabo Solto no Android: um mapa dos postos por caçar à tua volta, avisos na estrada, voltas planeadas e o envio de fotos e respostas para o olh'o'posto. Grátis.",
         "app_h1": "A app do Cabo Solto para Android",
-        "app_lead": "Mostra os postos por caçar à tua volta, avisa-te quando há um mais à frente na estrada e envia as tuas fotos para o olh'o'posto. Grátis e sem anúncios. Só precisas de conta para enviar fotos.",
+        "app_lead": "Mostra os postos por caçar à tua volta, avisa-te quando há um mais à frente na estrada, planeia-te uma volta e envia as tuas fotos e respostas para o olh'o'posto. Grátis e sem anúncios. Só precisas de conta para enviar fotos e respostas.",
         "app_get": "Descarregar a app (APK)",
         "app_needs": "Cerca de 6 MB. Android 10 ou mais recente, com ou sem serviços Google.",
         "app_shot_map": "O mapa da app: as ruas do Porto e os postos por caçar, a laranja os que precisam de foto e a violeta os que precisam de resposta",
+        "app_shot_trip": "Uma volta na app: o mapa do Porto com seis paragens numeradas e a lista do que falta em cada uma",
         "app_shot_send": "O envio de fotos na app: o posto escolhido, o que já lá há e o botão para escolher as fotos",
         "app_install_h": "Como se instala",
         "app_install_p": "A app não está na Play Store, por isso o Android pede uma autorização a mais.",
@@ -147,6 +153,9 @@ T = {
             "Um mapa à tua volta, de 1 a 50 km, com o posto mais próximo assinalado.",
             "Avisos em silêncio quando há um posto perto ou mais à frente. Escolhes a antecedência e quantos por hora.",
             "Os avisos também aparecem no ecrã do carro, com Android Auto. A app explica como ligar.",
+            "Planeia uma volta a pé, de bicicleta ou trotinete, ou motorizada, no tempo que tens. Marcas o que já fizeste e abres o caminho na tua app de mapas.",
+            "Partilha voltas com o mesmo link do site. Para abrir uma que te enviaram, toca no link (Android 15 ou mais recente) ou partilha-o com a app.",
+            "Responde às perguntas sobre um posto sem sair da app.",
             "Envia fotos para o olh'o'posto: escolhes as que já tiraste e a app mostra-te os postos perto de cada uma.",
             "Desfoca caras e matrículas antes de a foto sair do telemóvel. Sugere as caras; as matrículas marcas tu.",
             "Tocar num aviso abre o posto no olh'o'posto. As fotos são para quando estiveres parado.",
@@ -162,7 +171,7 @@ T = {
         "app_other_play": "Jogar no navegador",
         "app_other_icon": "Pôr o site no ecrã principal",
         "app_card_h": "Há uma app para Android",
-        "app_card_p": "A app avisa-te quando há um posto por caçar perto de ti ou mais à frente na estrada, e envia as tuas fotos.",
+        "app_card_p": "A app planeia-te a volta, avisa-te quando há um posto por caçar perto de ti ou mais à frente na estrada, e envia as tuas fotos e respostas.",
         "app_card_cta": "Instalar a app",
         "foot_app": "App para Android",
         "foot_code": "Código no GitHub",
@@ -236,16 +245,18 @@ T = {
             ("Trip map", "To draw the streets under the trip, your browser asks our server (maptiles.ocarroeletrico.com) for the map of the area, always in whole squares about 15 km wide, or larger for a longer trip. If the trip touches more than one square, it asks for all of them. So the server learns the area of the trip, but not your starting point or the stops. As with any request, it also gets your IP address. No one else gets these requests: the map is our own copy of OpenStreetMap. If your browser says data saver is on, or you use the system's high contrast colours, we do not ask for it and the trip shows as a sketch only."),
             ("Charger lists", "The page fetches one public list with no cookies or tracking: the places that need a photo or an answer, from olh'o'posto (olhaoposto.ocarroeletrico.com)."),
             ("Local storage (localStorage)", "Stored only in your browser: your last trip stops, checkmarks and chosen maps app (oce.volta), theme preference (cabosolto.theme), PWA install dismissal (cabosolto-install), and sibling widget rotation (oce.vizinho.*). No cookies, no analytics."),
-            ("Android app", "For the map and the alerts, your exact position never leaves your phone: the app downloads the whole charger list and does the matching there. To draw the streets on the map, it asks our server (maptiles.ocarroeletrico.com) for the map of your area, in squares about 15 km wide. You can turn that off with “Show streets”. None of this needs an account, and the app has no ads or analytics. The install file comes from GitHub, and the app checks there about once a day for a new version."),
-            ("Android app: sending photos", "Only sending photos needs an account, an OpenStreetMap one. You sign in with your phone’s browser, and olh'o'posto gives the app your name and a key that can only send photos. The app keeps the key encrypted on your phone, and deletes it when you sign out there. If you look for a place “Near me” or near the photo, olh'o'posto gets that position rounded to about 100 m. The app doesn’t ask for access to your gallery: it only gets the photos you choose in Android. Faces are looked for on your phone, and that is where the photo is blurred and cleared of all hidden data before it leaves. The photo’s date goes separately, and is published with it. Its location goes too, only for the moderators, and is never published. From there on, olh'o'posto’s privacy policy applies (olhaoposto.ocarroeletrico.com/en/privacy)."),
+            ("Android app", "For the maps, the alerts and your trip, your exact position never leaves your phone: the app downloads the whole charger list and does the maths there. To draw the streets, it asks our server (maptiles.ocarroeletrico.com) for the map of your area, in squares about 15 km wide. You can turn that off with “Show streets”. None of this needs an account, and the app has no ads or analytics. The install file comes from GitHub, and the app checks there about once a day for a new version."),
+            ("Android app: planning a trip", "It works as it does on this site. Your starting point is only in the app’s memory: it isn’t saved, it isn’t in the link you share, and only the maps app you open gets it, if you open the whole trip or the way back there. If you type a town or address, your phone asks OpenStreetMap’s Nominatim directly, and only when you press “Play”; coordinates and Google Maps links are read on the phone. Streets are asked for in whole squares, only those the trip touches; if it touches more than four, none are. The app keeps the stops of your last trip on your phone, and what you’ve done so far."),
+            ("Android app: sending photos and answers", "Only sending photos and answers needs an account, an OpenStreetMap one. You sign in with your phone’s browser, and olh'o'posto gives the app your name and a key that can only send photos and comment on chargers. The app keeps the key encrypted on your phone, and deletes it when you sign out there. An answer is a comment on the charger: public, under your olh'o'posto name, and without your position. Until you send it, what you wrote is kept on your phone. If you look for a place “Near me” or near the photo, olh'o'posto gets that position rounded to about 100 m. The app doesn’t ask for access to your gallery: it only gets the photos you choose in Android. Faces are looked for on your phone, and that is where the photo is blurred and cleared of all hidden data before it leaves. The photo’s date goes separately, and is published with it. Its location goes too, only for the moderators, and is never published. From there on, olh'o'posto’s privacy policy applies (olhaoposto.ocarroeletrico.com/en/privacy)."),
         ],
         "app_title": "Android app | Cabo Solto — the EV charger photo hunt",
-        "app_desc": "Get the Cabo Solto app for Android: a map of the chargers around you that need a photo or an answer, a heads-up when one is ahead, and a way to send your photos to olh'o'posto. Free.",
+        "app_desc": "Get the Cabo Solto app for Android: a map of the chargers around you that need a photo or an answer, a heads-up on the road, planned trips, and a way to send photos and answers to olh'o'posto. Free.",
         "app_h1": "Cabo Solto for Android",
-        "app_lead": "See the chargers around you that need a photo or an answer, get a heads-up when one is ahead, and send your photos to olh'o'posto. Free, with no ads. You only need an account to send photos.",
+        "app_lead": "See the chargers around you that need a photo or an answer, get a heads-up when one is ahead, plan a trip, and send your photos and answers to olh'o'posto. Free, with no ads. You only need an account to send photos and answers.",
         "app_get": "Download the app (APK)",
         "app_needs": "About 6 MB. Android 10 or later, with or without Google services.",
         "app_shot_map": "The app’s map: Porto’s streets and the chargers to visit, orange for those that need a photo and violet for those that need an answer",
+        "app_shot_trip": "A trip in the app: a map of Porto with six numbered stops, and the list of what each one needs",
         "app_shot_send": "Sending photos in the app: the chosen station, what is already there and the button to choose the photos",
         "app_install_h": "How to install it",
         "app_install_p": "The app isn’t on the Play Store, so Android asks for one extra permission.",
@@ -261,6 +272,9 @@ T = {
             "A map of what’s around you, from 1 to 50 km, with the nearest charger marked.",
             "Silent alerts when a charger is nearby or ahead. You choose how early, and how many an hour.",
             "Alerts show on your car’s screen too, with Android Auto. The app explains how to turn that on.",
+            "Plans a trip on foot, by bike or scooter, or by car, in the time you’ve got. Mark what you’ve done, and open the way there in your maps app.",
+            "Shares trips with the same link as this site. To open one you were sent, tap the link (Android 15 or later) or share it with the app.",
+            "Answers the questions about a charger without leaving the app.",
             "Sends photos to olh'o'posto: choose the ones you have taken, and the app shows the stations near each.",
             "Blurs faces and number plates before the photo leaves your phone. It suggests the faces; number plates you mark yourself.",
             "Tapping an alert opens the charger on olh'o'posto. Photos are for when you’ve parked.",
@@ -276,7 +290,7 @@ T = {
         "app_other_play": "Play in the browser",
         "app_other_icon": "Add the site to your home screen",
         "app_card_h": "There’s an Android app",
-        "app_card_p": "The app gives you a heads-up when a charger nearby or ahead needs a photo or an answer, and sends your photos.",
+        "app_card_p": "The app plans your trip, gives you a heads-up when a charger nearby or ahead needs a photo or an answer, and sends your photos and answers.",
         "app_card_cta": "Get the app",
         "foot_app": "Android app",
         "foot_code": "Code on GitHub",
@@ -577,6 +591,7 @@ def render_android_body(lang: str) -> str:
     <p class="app-needs">{esc(t["app_needs"])}</p>
     <div class="app-shots">
       <img src="/android-map-{lang}.webp" alt="{esc(t["app_shot_map"])}" width="660" height="1195">
+      <img src="/android-trip-{lang}.webp" alt="{esc(t["app_shot_trip"])}" width="660" height="1195">
       <img src="/android-send-{lang}.webp" alt="{esc(t["app_shot_send"])}" width="660" height="1195">
     </div>
     <h2>{esc(t["app_install_h"])}</h2>
@@ -735,6 +750,7 @@ def build(out: Path, check: bool) -> int:
 
     # Static site assets
     for rel in STATIC_FILES:
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(SITE_SRC / rel, out / rel)
 
     # site.css + per-site group colours from brand/group.json (no inline styles)
