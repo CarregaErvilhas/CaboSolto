@@ -61,4 +61,4 @@ olh'o'posto's [`GET /api/v1/missions`](https://olhaoposto.ocarroeletrico.com/api
 
 ## Licence & Contributing
 
-Code, tests, and documentation are licensed under [MIT](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md); every commit carries a DCO `Signed-off-by` line (`git commit -s`).
+Code, tests, and documentation are licensed under [MIT](LICENSE). The Android app also carries a number plate model by ankandrew, a separate file under [GPL-3.0](android/app/src/main/res/raw/gpl_plates.txt). See [CONTRIBUTING.md](CONTRIBUTING.md); every commit carries a DCO `Signed-off-by` line (`git commit -s`).

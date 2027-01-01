@@ -220,7 +220,7 @@ private fun Home() {
         title = { Text(stringResource(shown)) },
         text = {
             val resources = LocalResources.current
-            val text = remember { resources.openRawResource(if (shown == R.string.font_licence) R.raw.ofl_nunito else R.raw.apache_faces).bufferedReader().use { it.readText() } }
+            val text = remember { resources.openRawResource(when (shown) { R.string.font_licence -> R.raw.ofl_nunito; R.string.plates_licence -> R.raw.gpl_plates; else -> R.raw.apache_faces }).bufferedReader().use { it.readText() } }
             Text(text, Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
         },
     ) }
@@ -285,6 +285,7 @@ private fun Home() {
                 Text(stringResource(R.string.footer), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton({ licence = R.string.font_licence }) { Text(stringResource(R.string.font_licence)) }
                 TextButton({ licence = R.string.faces_licence }) { Text(stringResource(R.string.faces_licence)) }
+                TextButton({ licence = R.string.plates_licence }) { Text(stringResource(R.string.plates_licence)) }
                 Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (offer != null && update.later) TextButton({
                     app.updates.later(false)

@@ -91,4 +91,35 @@ class BlurTest {
         assertEquals(0.125f, found[0].w, 1e-4f)
         assertEquals(0.25f, found[0].h, 1e-4f)
     }
+
+    /** The same numbers as olh'o'posto's `test/detect.test.ts`. */
+    @Test fun `reads the plates of a part of the photo`() {
+        assertEquals(5, Plates.tiles(2048, 1536).size)
+        val values = Array(5) { FloatArray(Plates.CANDIDATES) }
+        listOf(floatArrayOf(320f, 320f, 64f, 16f, 0.9f), floatArrayOf(100f, 200f, 64f, 16f, 0.39f), floatArrayOf(10f, 10f, 9f, 9f, Float.NaN))
+            .forEachIndexed { i, c -> c.forEachIndexed { k, v -> values[k][i * 100] = v } }
+        // A part on the right half: its 1000 x 500 px take the 640 x 320 in the middle.
+        val b = Plates.read(values, Faces.Tile(1000, 0, 1000, 500), 2000, 1000).single()
+        assertEquals(0.725f, b.x, 1e-4f)
+        assertEquals(0.2375f, b.y, 1e-4f)
+        assertEquals(0.05f, b.w, 1e-4f)
+        assertEquals(0.025f, b.h, 1e-4f)
+        // Found in the black around the part, or with no size: nothing of it is in the photo. Half outside: only the half inside.
+        fun one(vararg c: Float) = Plates.read(Array(5) { k -> FloatArray(Plates.CANDIDATES).also { it[0] = c[k] } }, Faces.Tile(1000, 0, 1000, 500), 2000, 1000)
+        assertEquals(emptyList<Box>(), one(320f, 40f, 64f, 16f, 0.9f) + one(320f, 320f, 0f, 16f, 0.9f) + one(320f, 320f, -4f, 16f, 0.9f))
+        val edge = one(640f, 320f, 64f, 16f, 0.9f).single()
+        assertEquals(1f, edge.x + edge.w, 1e-4f)
+        assertEquals(0.025f, edge.w, 1e-4f)
+    }
+
+    @Test fun `a new search replaces its own suggestions and nothing of the person`() {
+        val mine = Zone(Box(0.5f, 0.5f, 0.2f, 0.2f))
+        val face = Zone(Box(0.1f, 0.1f, 0.1f, 0.1f), on = false, auto = Target.Face)
+        val found = Box(0.2f, 0.7f, 0.1f, 0.05f)
+        val under = Box(0.55f, 0.55f, 0.1f, 0.05f)
+        val zones = listOf(mine, face, Zone(Box(0.8f, 0.8f, 0.1f, 0.1f), auto = Target.Plate))
+        assertEquals(listOf(mine, face, Zone(found, auto = Target.Plate)), zones.suggest(Target.Plate, listOf(found, under)))
+        // Turned off, an area hides nothing: what is under it is suggested.
+        assertEquals(2, listOf(mine.copy(on = false)).suggest(Target.Plate, listOf(under)).size)
+    }
 }

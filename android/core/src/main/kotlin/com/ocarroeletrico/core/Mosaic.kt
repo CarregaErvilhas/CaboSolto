@@ -5,8 +5,21 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/** An area to blur. [auto]: a face the phone found, not one the person marked. */
-data class Zone(val box: Box, val on: Boolean = true, val auto: Boolean = false)
+/** What the phone looks for in a photo. */
+enum class Target { Face, Plate }
+
+/** An area to blur. [auto]: what the phone took it for, until the person moves it. Null: the person's own. */
+data class Zone(val box: Box, val on: Boolean = true, val auto: Target? = null)
+
+/**
+ * The areas with what a search for [kind] found. What it suggested before gives way; what the person
+ * marked or moved stays, and what is already hidden under that is not suggested again.
+ */
+fun List<Zone>.suggest(kind: Target, found: List<Box>): List<Zone> {
+    val kept = filter { it.auto != kind }
+    fun Box.inside(z: Zone) = z.on && x >= z.box.x && y >= z.box.y && x + w <= z.box.x + z.box.w && y + h <= z.box.y + z.box.h
+    return kept + found.filter { b -> kept.none { b.inside(it) } }.map { Zone(it, auto = kind) }
+}
 
 /** None gets smaller than this, as a fraction of the photo. */
 const val MIN_ZONE = 0.02f
