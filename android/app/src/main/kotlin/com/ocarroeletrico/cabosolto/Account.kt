@@ -90,9 +90,12 @@ class Account(private val app: App) {
                 // The one nobody uses any more: the old one or, if the person signed out meanwhile, this one.
                 val spare = synchronized(this@Account) {
                     if (signOuts != before) token
-                    else token().also {
-                        keep(token, new)
+                    else {
+                        val old = token()
+                        val kept = keep(token, new)
                         _state.value = if (new.answers) new else new.copy(note = R.string.sign_in_no_answers)
+                        // Not on the disk, the app starts with the old one next time: it has to be good still.
+                        old.takeIf { kept }
                     }
                 }
                 // Or it would take one of the few that an account can have. If this fails, it is on their account page.
@@ -135,13 +138,14 @@ class Account(private val app: App) {
         _state.update { Person(busy = it.busy, note = R.string.sign_in_ended) }
     }
 
-    private fun keep(token: String, person: Person) {
+    /** False when it could not be written: then it only lasts until the app is closed. */
+    private fun keep(token: String, person: Person): Boolean {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        prefs.edit(commit = true) {
-            putString("token", Base64.encodeToString(cipher.iv + cipher.doFinal(token.toByteArray()), Base64.NO_WRAP))
-            putString("name", person.name)
-            putBoolean("answers", person.answers)
-        }
+        return prefs.edit()
+            .putString("token", Base64.encodeToString(cipher.iv + cipher.doFinal(token.toByteArray()), Base64.NO_WRAP))
+            .putString("name", person.name)
+            .putBoolean("answers", person.answers)
+            .commit()
     }
 
     /** Null when nobody is signed in, the phone lost the key, or what was kept is damaged. */

@@ -215,8 +215,9 @@ class Planner(private val app: App) {
 
     /** From a link, or kept. What was done stays done if it is the same trip. */
     fun open(trip: TripIds) {
-        if (trip == ids) return
+        // Also when it is the one in view: another may still be opening.
         stop()
+        if (trip == ids) return
         problem = null
         nothingLeft = false
         work {

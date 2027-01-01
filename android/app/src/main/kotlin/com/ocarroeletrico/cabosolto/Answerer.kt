@@ -91,7 +91,7 @@ class Answerer(private val app: App) {
             // One that did not go stays in view, to try again.
             val other = next.also { next = null }
             if (other != null && why == null) {
-                Toast.makeText(app, if (published == true) R.string.answer_published else R.string.answer_waiting, Toast.LENGTH_LONG).show()
+                Toast.makeText(Lang.wrap(app), if (published == true) R.string.answer_published else R.string.answer_waiting, Toast.LENGTH_LONG).show()
                 open(other)
             }
         }
