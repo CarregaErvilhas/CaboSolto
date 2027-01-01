@@ -93,6 +93,16 @@ fun ZoneEditor(shown: Bitmap, zones: List<Zone>, onZones: (List<Zone>) -> Unit) 
                             from.y in z.box.y - room / size.height..z.box.y + z.box.h + room / size.height
                     }
                     val start = now.getOrNull(hit)?.box
+                    // The area as it was at each step of this gesture, never its place in the list: a search
+                    // that ends meanwhile changes the list, and the one now in that place would be overwritten.
+                    val held = mutableSetOf<Zone>().apply { now.getOrNull(hit)?.let(::add) }
+                    fun hold(new: (Zone) -> Zone) {
+                        val i = now.indexOfFirst { it in held }
+                        if (i < 0) return
+                        val z = new(now[i])
+                        held += z
+                        change(now.mapIndexed { k, old -> if (k == i) z else old })
+                    }
                     var moved = false
                     var two = false
                     if (drawing) down.consume()
@@ -118,7 +128,7 @@ fun ZoneEditor(shown: Bitmap, zones: List<Zone>, onZones: (List<Zone>) -> Unit) 
                             val drawn = ghost
                             // However short the drag, what the outline showed is what stays.
                             if (drawing && drawn != null) change(now + Zone(drawn.changed()))
-                            else if (!drawing && !moved && !two && hit in now.indices) change(now.mapIndexed { i, z -> if (i == hit) z.copy(on = !z.on) else z })
+                            else if (!drawing && !moved && !two) hold { it.copy(on = !it.on) }
                             if (drawing && drawn != null) drawing = false
                             ghost = null
                             if (drawing || moved || hit >= 0) finger.consume()
@@ -130,10 +140,7 @@ fun ZoneEditor(shown: Bitmap, zones: List<Zone>, onZones: (List<Zone>) -> Unit) 
                         moved = true
                         when {
                             drawing -> ghost = Box(min(from.x, to.x), min(from.y, to.y), abs(from.x - to.x), abs(from.y - to.y))
-                            start != null && hit in now.indices -> {
-                                val b = start.changed(dx = to.x - from.x, dy = to.y - from.y)
-                                change(now.mapIndexed { i, z -> if (i == hit) z.copy(box = b, auto = null) else z })
-                            }
+                            start != null -> hold { it.copy(box = start.changed(dx = to.x - from.x, dy = to.y - from.y), auto = null) }
                             scale > 1f -> offset = kept(offset + finger.position - finger.previousPosition)
                             else -> break // The page scrolls.
                         }
