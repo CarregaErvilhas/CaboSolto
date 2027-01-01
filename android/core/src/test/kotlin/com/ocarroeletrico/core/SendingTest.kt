@@ -12,7 +12,7 @@ import org.junit.Test
 class SendingTest {
     private val station = Spot(Kind.Station, "EZC-AMD-00051", null, Point(38.7879, -9.2268))
     private val hub = Spot(Kind.Location, "HUB-w1", "Parque", Point(38.75, -9.18), stations = listOf(Neighbour("A-1", null, false), Neighbour("B-2", null, true)), carrier = "A-1")
-    private val face = Zone(Box(0.1f, 0.1f, 0.1f, 0.1f), auto = true)
+    private val face = Zone(Box(0.1f, 0.1f, 0.1f, 0.1f), auto = Target.Face)
 
     @Test fun `reads a station with its sockets, photos and location`() {
         val s = readStation("""{"id":"X-1","name":null,"operator":{"id":"O","name":"Op"},"municipality":"Lisboa","lat":38.7,"lon":-9.1,
@@ -89,7 +89,7 @@ class SendingTest {
 
     @Test fun `no people is asked again when something shows again, and only then`() {
         val d = Draft(zones = listOf(face), noPeople = true)
-        val more = face.copy(box = Box(0.5f, 0.5f, 0.1f, 0.1f), auto = false)
+        val more = face.copy(box = Box(0.5f, 0.5f, 0.1f, 0.1f), auto = null)
         assertTrue(d.with(d.zones + more).noPeople)
         assertFalse(d.with(listOf(face.copy(on = false))).noPeople)
         assertFalse(d.with(emptyList()).noPeople)

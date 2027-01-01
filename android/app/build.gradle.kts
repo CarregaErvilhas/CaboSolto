@@ -4,7 +4,7 @@ plugins {
 }
 
 // The one number to change for a release. The tag is android-v<this>.
-val appVersion = "0.8.1"
+val appVersion = "0.9.0"
 
 android {
     namespace = "com.ocarroeletrico.cabosolto"
@@ -54,7 +54,7 @@ android {
         jniLibs.useLegacyPackaging = true
         // Phones have ARM processors. On x86 the app still installs, because Compose brings a small
         // library for it (Android only refuses an APK with none for its processor), and the person
-        // looks for the faces.
+        // looks for the faces and number plates.
         jniLibs.excludes += listOf("lib/x86/libtensorflowlite_jni.so", "lib/x86_64/libtensorflowlite_jni.so")
     }
 }
@@ -67,6 +67,6 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
     implementation(libs.lifecycle.compose)
-    // Runs the face model on the phone, with nothing of Google Play Services.
+    // Runs the face and number plate models on the phone, with nothing of Google Play Services.
     implementation(libs.litert)
 }

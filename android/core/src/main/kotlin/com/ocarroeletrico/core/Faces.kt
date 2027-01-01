@@ -24,17 +24,17 @@ object Faces {
     private const val SAME = 0.3f
     private const val GRID = 3
     private const val OVERLAP = 0.25f
-    /** Each box grows by this much on every side: hair, ears, a turned head. */
+    /** Each box grows by this much on every side: hair, ears, a turned head, the last character of a plate at an angle. */
     private const val PAD = 0.25f
 
     data class Tile(val x: Int, val y: Int, val w: Int, val h: Int)
 
     /** The whole photo, then a grid of overlapping parts: whole, a face a few metres away is too small for the model. */
-    fun tiles(width: Int, height: Int): List<Tile> = buildList {
+    fun tiles(width: Int, height: Int, grid: Int = GRID): List<Tile> = buildList {
         add(Tile(0, 0, width, height))
-        val w = width / (GRID - (GRID - 1) * OVERLAP)
-        val h = height / (GRID - (GRID - 1) * OVERLAP)
-        for (i in 0 until GRID) for (j in 0 until GRID) {
+        val w = width / (grid - (grid - 1) * OVERLAP)
+        val h = height / (grid - (grid - 1) * OVERLAP)
+        for (i in 0 until grid) for (j in 0 until grid) {
             val x = (i * w * (1 - OVERLAP)).roundToInt()
             val y = (j * h * (1 - OVERLAP)).roundToInt()
             add(Tile(x, y, min(w.roundToInt(), width - x), min(h.roundToInt(), height - y)))
@@ -42,11 +42,11 @@ object Faces {
     }
 
     /** Where a [tile] goes in the model's square: as large as it fits, in the middle, black around it. */
-    fun fit(tile: Tile): Box {
-        val scale = INPUT / max(tile.w, tile.h).toFloat()
+    fun fit(tile: Tile, side: Int = INPUT): Box {
+        val scale = side / max(tile.w, tile.h).toFloat()
         val w = tile.w * scale
         val h = tile.h * scale
-        return Box((INPUT - w) / 2, (INPUT - h) / 2, w, h)
+        return Box((side - w) / 2, (side - h) / 2, w, h)
     }
 
     private val centres: FloatArray = FloatArray(ANCHORS * 2).also { out ->
@@ -101,7 +101,7 @@ object Faces {
 
     private fun iou(a: Box, b: Box): Float = shared(a, b).let { it / (a.w * a.h + b.w * b.h - it) }
 
-    /** The faces of all the tiles, a face found in several of them once, with room around each. */
+    /** What was found in all the tiles, each thing once however many of them have it, with room around it. */
     fun merge(boxes: List<Box>): List<Box> {
         val out = mutableListOf<Box>()
         for (b in boxes.sortedByDescending { it.w * it.h }) {

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.ocarroeletrico.core.Box
 import com.ocarroeletrico.core.Draft
 import com.ocarroeletrico.core.Found
 import com.ocarroeletrico.core.Kind
@@ -15,6 +16,7 @@ import com.ocarroeletrico.core.Point
 import com.ocarroeletrico.core.Previous
 import com.ocarroeletrico.core.Refusal
 import com.ocarroeletrico.core.Spot
+import com.ocarroeletrico.core.Target
 import com.ocarroeletrico.core.Zone
 import com.ocarroeletrico.core.answerField
 import com.ocarroeletrico.core.carrierFor
@@ -26,6 +28,7 @@ import com.ocarroeletrico.core.readFound
 import com.ocarroeletrico.core.readLocation
 import com.ocarroeletrico.core.readStation
 import com.ocarroeletrico.core.refusal
+import com.ocarroeletrico.core.suggest
 import com.ocarroeletrico.core.textQuery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -393,26 +396,35 @@ class Sender(private val app: App) {
         facesSaid = Say(R.string.faces_searching)
         finder?.cancel()
         finder = scope.launch {
-            val faces = try {
-                withContext(Dispatchers.Default) { FaceFinder(app).use { it.find(image) } }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) { null } catch (_: LinkageError) { null } // No code for this phone's processor.
+            // One that fails leaves the other alone.
+            val faces = looked { FaceFinder(app).use { it.find(image) } }
+            val plates = looked { PlateFinder(app).use { it.find(image) } }
             if (photo != open) return@launch
             searching = false
             photo.draft = draft.run {
-                // What the phone suggested before gives way; what the person marked stays.
-                if (faces == null) this else with(zones.filter { !it.auto } + faces.map { Zone(it, auto = true) })
+                var all = zones
+                if (faces != null) all = all.suggest(Target.Face, faces)
+                if (plates != null) all = all.suggest(Target.Plate, plates)
+                with(all)
             }.copy(searched = true)
             paint()
-            facesSaid = when (faces?.size) {
-                null -> Say(R.string.faces_failed)
-                0 -> Say(R.string.faces_none)
-                1 -> Say(R.string.faces_one)
-                else -> Say(R.string.faces_many, faces.size)
+            val found = (faces?.size ?: 0) + (plates?.size ?: 0)
+            facesSaid = when {
+                faces == null && plates == null -> Say(R.string.search_failed)
+                plates == null -> Say(R.string.plates_failed)
+                faces == null -> Say(R.string.faces_failed)
+                found == 0 -> Say(R.string.found_none)
+                found == 1 -> Say(R.string.found_one)
+                else -> Say(R.string.found_many, found)
             }
         }
     }
+
+    private suspend fun looked(look: suspend () -> List<Box>): List<Box>? = try {
+        withContext(Dispatchers.Default) { look() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) { null } catch (_: LinkageError) { null } catch (_: OutOfMemoryError) { null } // LinkageError: no code for this phone's processor.
 
     fun zones(zones: List<Zone>) {
         change { it.with(zones) }

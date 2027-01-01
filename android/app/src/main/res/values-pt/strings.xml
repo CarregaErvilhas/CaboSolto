@@ -140,6 +140,7 @@
     <string name="language_system">Predefinição do sistema</string>
     <string name="font_licence">Licença da fonte (Nunito)</string>
     <string name="faces_licence">Licença da procura de caras (LiteRT e BlazeFace)</string>
+    <string name="plates_licence">Licença da procura de matrículas (GPL-3.0)</string>
     <string name="close">Fechar</string>
 
     <!-- Sending photos. The same words as olh'o'posto's upload page. -->
@@ -277,21 +278,24 @@
     <string name="part_signs_help">As placas que levam aos carregadores.</string>
 
     <string name="step_blur">4 · Privacidade</string>
-    <string name="blur_help">Procuro as caras no telemóvel e sugiro o que desfocar. Às vezes engano-me: toca numa zona para a desligares. As matrículas, marca-as tu.</string>
+    <string name="blur_help">Procuro caras e matrículas no telemóvel e sugiro o que desfocar. Deixo escapar algumas e às vezes engano-me: vê a foto toda, toca numa zona para a desligares e marca as que faltarem.</string>
     <string name="blur_photo">A foto como vai ser enviada, com as zonas desfocadas</string>
-    <string name="faces_searching">A procurar caras…</string>
-    <string name="faces_find">Procurar caras outra vez</string>
-    <string name="faces_none">Não encontrei caras. Confirma tu, e marca as matrículas.</string>
-    <string name="faces_one">Desfoquei o que me pareceu uma cara. Confirma, e marca as matrículas.</string>
-    <string name="faces_many">Desfoquei %1$d zonas que me pareceram caras. Confirma, e marca as matrículas.</string>
-    <string name="faces_failed">Não consegui procurar caras neste telemóvel. Marca tu as caras e as matrículas.</string>
+    <string name="faces_searching">A procurar caras e matrículas…</string>
+    <string name="faces_find">Procurar caras e matrículas outra vez</string>
+    <string name="found_none">Não encontrei caras nem matrículas. Posso ter falhado alguma: confirma tu.</string>
+    <string name="found_one">Desfoquei uma zona sugerida. Confirma-a, e marca o que faltar.</string>
+    <string name="found_many">Desfoquei %1$d zonas sugeridas. Confirma cada uma, e marca o que faltar.</string>
+    <string name="search_failed">Não consegui procurar caras nem matrículas neste telemóvel. Marca-as tu.</string>
+    <string name="faces_failed">Não consegui procurar caras neste telemóvel: marca-as tu. Confirma também as matrículas.</string>
+    <string name="plates_failed">Não consegui procurar matrículas neste telemóvel: marca-as tu. Confirma também as caras.</string>
     <string name="zones_none">Nada desfocado. Marca cada cara e cada matrícula que se leia.</string>
     <string name="zones_count">%1$d de %2$d zonas desfocadas. Arrasta uma zona para a mudares de sítio, ou aproxima a foto com dois dedos.</string>
     <string name="zone_drawing">Arrasta o dedo por cima da cara ou da matrícula.</string>
     <string name="zone_draw">Marcar zona</string>
     <string name="zone_add">Zona ao centro</string>
     <string name="zone">Zona %1$d</string>
-    <string name="zone_face">Zona %1$d, sugerida</string>
+    <string name="zone_face">Zona %1$d: cara?</string>
+    <string name="zone_plate">Zona %1$d: matrícula?</string>
     <string name="zone_delete">Apagar</string>
     <string name="zone_delete_name">Apagar a zona %1$d</string>
     <string name="zone_left">Mover para a esquerda</string>

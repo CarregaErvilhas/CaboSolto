@@ -152,6 +152,7 @@
     <string name="no_app">You don\'t have an app that can open this.</string>
     <string name="font_licence">Font licence (Nunito)</string>
     <string name="faces_licence">Face search licence (LiteRT and BlazeFace)</string>
+    <string name="plates_licence">Number plate search licence (GPL-3.0)</string>
     <string name="close">Close</string>
 
     <!-- Sending photos. The same words as olh'o'posto's upload page. -->
@@ -285,21 +286,24 @@
     <string name="part_signs_help">The signs that lead to the chargers.</string>
 
     <string name="step_blur">4 · Privacy</string>
-    <string name="blur_help">Faces are looked for on your phone, and suggested as areas to blur. Some won\'t be faces: tap an area to turn it off. Number plates you mark yourself.</string>
+    <string name="blur_help">Your phone looks for faces and number plates, and suggests what to blur. It misses some and gets some wrong: look at the whole photo, tap an area to turn it off, and mark any that are missing.</string>
     <string name="blur_photo">The photo as it will be sent, with the blurred areas</string>
-    <string name="faces_searching">Looking for faces…</string>
-    <string name="faces_find">Look for faces again</string>
-    <string name="faces_none">No faces found. Check for yourself, and mark the number plates.</string>
-    <string name="faces_one">What looked like a face is blurred. Check it, and mark the number plates.</string>
-    <string name="faces_many">%1$d areas that looked like faces are blurred. Check them, and mark the number plates.</string>
-    <string name="faces_failed">This phone couldn\'t look for faces. Mark the faces and number plates yourself.</string>
+    <string name="faces_searching">Looking for faces and number plates…</string>
+    <string name="faces_find">Look for faces and number plates again</string>
+    <string name="found_none">No faces or number plates found. Some may have been missed: check for yourself.</string>
+    <string name="found_one">One suggested area is blurred. Check it, and mark anything missing.</string>
+    <string name="found_many">%1$d suggested areas are blurred. Check each one, and mark anything missing.</string>
+    <string name="search_failed">This phone couldn\'t look for faces or number plates. Mark them yourself.</string>
+    <string name="faces_failed">This phone couldn\'t look for faces: mark them yourself. Check the number plates too.</string>
+    <string name="plates_failed">This phone couldn\'t look for number plates: mark them yourself. Check the faces too.</string>
     <string name="zones_none">Nothing is blurred. Mark every face and number plate that can be read.</string>
     <string name="zones_count">%1$d of %2$d areas blurred. Drag an area to move it, or pinch the photo to get closer.</string>
     <string name="zone_drawing">Drag your finger over the face or number plate.</string>
     <string name="zone_draw">Mark an area</string>
     <string name="zone_add">Area in the middle</string>
     <string name="zone">Area %1$d</string>
-    <string name="zone_face">Area %1$d, suggested</string>
+    <string name="zone_face">Area %1$d: a face?</string>
+    <string name="zone_plate">Area %1$d: a number plate?</string>
     <string name="zone_delete">Delete</string>
     <string name="zone_delete_name">Delete area %1$d</string>
     <string name="zone_left">Move left</string>
