@@ -17,6 +17,10 @@ fun distance(context: Context, metres: Double): String {
     return "${f.format(metres / 1000)} km"
 }
 
+/** Between chargers a few steps apart, finer than [distance]. */
+fun steps(context: Context, metres: Double): String =
+    if (metres < 995) "${(metres / 10).roundToInt() * 10} m" else distance(context, metres)
+
 fun duration(context: Context, seconds: Int): String =
     if (seconds < 55) context.getString(R.string.seconds, ((seconds / 5.0).roundToInt() * 5).coerceAtLeast(5))
     else context.getString(R.string.minutes, (seconds / 60.0).roundToInt())

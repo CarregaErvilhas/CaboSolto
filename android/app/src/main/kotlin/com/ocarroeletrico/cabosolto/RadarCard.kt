@@ -28,7 +28,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,19 +89,23 @@ import com.ocarroeletrico.core.Streets
 import com.ocarroeletrico.core.answerLinks
 import com.ocarroeletrico.core.linksFor
 import com.ocarroeletrico.core.metresBetween
-import com.ocarroeletrico.core.radiusAfter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** In metres. */
 val RADII = listOf(200, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000)
+// Older than this, the map says it is waiting for a new position. Much older, and there is no map.
 private const val STALE_MS = 2 * 60_000L
+private const val OLD_MS = 15 * 60_000L
 private const val RETRY_MS = 30_000L
 private const val MAX_RETRY_MS = 10 * 60_000L
 
@@ -123,8 +126,17 @@ private suspend fun Lifecycle.untilDone(attempt: suspend () -> Boolean) {
 }
 
 /** What the radar shows: worked out off the main thread, then only drawn. */
-private class Scene(val fix: Fix, val metres: Double, val places: List<Pair<Place, Double>>, val nearest: Pair<Place, Double>?, val map: BaseMap?, val streets: List<Streets>) {
+internal class Scene(val fix: Fix, val metres: Double, val places: List<Pair<Place, Double>>, val nearest: Pair<Place, Double>?, val map: BaseMap?, val streets: List<Streets>) {
     val centre = Centre(fix.lat, fix.lon)
+}
+
+/** What the radar had. Out of sight, the list forgets the card: with this it comes back as it was, and not waiting for the GPS. */
+class RadarState {
+    internal var last by mutableStateOf<Fix?>(null)
+    internal var base by mutableStateOf<BaseMap?>(null)
+    internal var around by mutableStateOf<Around?>(null)
+    internal var scene by mutableStateOf<Scene?>(null)
+    internal var picture by mutableStateOf<Picture?>(null)
 }
 
 /**
@@ -132,7 +144,7 @@ private class Scene(val fix: Fix, val metres: Double, val places: List<Pair<Plac
  * the streets too, unless turned off: only whole blocks of the map are ever asked for.
  */
 @Composable
-fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean, now: Long, onAsk: () -> Unit, change: ((Settings) -> Settings) -> Unit) = Section(R.string.map) {
+fun RadarCard(state: RadarState, trip: Trip?, places: Places, settings: Settings, located: Boolean, now: Long, onAsk: () -> Unit, change: ((Settings) -> Settings) -> Unit) = Section(R.string.map) {
     val context = LocalContext.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     if (!located) {
@@ -143,24 +155,23 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
     // Trip mode already watches the position, or makes one up for the test drive.
     val watching = trip != null
     val own by remember(watching) { if (watching) flowOf(Here()) else here(context) }.collectAsStateWithLifecycle(Here())
-    var last by remember { mutableStateOf<Fix?>(null) }
     val current = if (trip != null) trip.fix else own.fix
-    if (current != null && trip?.simulated != true) last = current
-    val fix = (current ?: last)?.takeIf { now - it.timeMs < STALE_MS }
+    if (current != null && trip?.simulated != true) state.last = current
+    val fix = (current ?: state.last)?.takeIf { now - it.timeMs < OLD_MS }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val base by produceState<BaseMap?>(null) { lifecycle.untilDone { context.app.feed.baseMap().also { value = it } != null } }
+    LaunchedEffect(Unit) { lifecycle.untilDone { context.app.feed.baseMap()?.also { state.base = it } != null } }
+    val base = state.base
     val engine = remember(places.list) { AlertEngine(places.list) }
     val metres = settings.mapMetres.toDouble()
     val close = metres <= STREETS_M
     val tiles = remember(fix?.lat, fix?.lon, metres, settings.streets) {
         if (fix != null && close && settings.streets) Streets.tiles(fix.lat, fix.lon, metres) else emptySet()
     }
-    val around by produceState<Around?>(null, tiles) {
-        lifecycle.untilDone { context.app.streets.around(tiles).also { value = it }.missing.not() }
-    }
-    val scene by produceState<Scene?>(null, fix, metres, engine, settings.alerts, base, around, settings.streets) {
-        value = fix?.let {
+    LaunchedEffect(tiles) { lifecycle.untilDone { context.app.streets.around(tiles).also { state.around = it }.missing.not() } }
+    val around = state.around
+    LaunchedEffect(fix, metres, engine, settings.alerts, base, around, settings.streets) {
+        state.scene = fix?.let {
             withContext(Dispatchers.Default) {
                 val found = engine.around(it.lat, it.lon, settings.alerts, metres)
                 val nearest = found.firstOrNull() ?: engine.around(it.lat, it.lon, settings.alerts, FAR_M).firstOrNull()
@@ -168,7 +179,7 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
             }
         }
     }
-    val s = scene
+    val s = state.scene
     when {
         (trip?.gpsOff ?: own.off) -> Text(stringResource(R.string.gps_off), color = MaterialTheme.colorScheme.error)
         s == null -> Text(stringResource(R.string.trip_waiting), color = muted)
@@ -186,7 +197,8 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
                 return true
             }
             val steps = listOf(stringResource(R.string.map_next) to 1, stringResource(R.string.map_previous) to -1).map { (label, by) -> CustomAccessibilityAction(label) { step(by) } }
-            Radar(s, settings.mapMetres, shown?.first?.id, count, steps, onRadius = { to -> change { it.copy(mapMetres = to) } }) { chosen = it }
+            if (now - s.fix.timeMs >= STALE_MS) Text(stringResource(R.string.trip_waiting), color = muted)
+            Radar(state, s, settings.mapMetres, shown?.first?.id, count, steps, onRadius = { to -> change { it.copy(mapMetres = to) } }) { chosen = it }
             Text(count, style = MaterialTheme.typography.titleMedium)
             if (s.places.isNotEmpty()) Legend()
             if (shown != null) Shown(s, shown, isNearest = shown.first.id == s.nearest?.first?.id)
@@ -194,7 +206,7 @@ fun RadarCard(trip: Trip?, places: Places, settings: Settings, located: Boolean,
             Text(stringResource(R.string.map_pinch), style = MaterialTheme.typography.bodySmall, color = muted)
         }
     }
-    Bar(R.string.map_radius, distance(context, metres), RADII.indexOf(settings.mapMetres).coerceAtLeast(0), RADII.indices) { i ->
+    Bar(R.string.map_radius, distance(context, metres), RADII.indices.minBy { abs(ln(metres / RADII[it])) }, RADII.indices) { i ->
         change { it.copy(mapMetres = RADII[i]) }
     }
     if (close) {
@@ -228,17 +240,17 @@ private fun Shown(s: Scene, shown: Pair<Place, Double>, isNearest: Boolean) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Photos and answers are for when the car has stopped.
         if ((s.fix.speed ?: 0.0) < AlertEngine.MOVING_MPS) {
-            SendButtons(if (place.photo) links.photo else null, answers)
+            SendButtons(place.id.takeIf { place.photo }, answers)
         }
         FilledTonalButton({ context.go(Alerts.navigate(place.lat, place.lon, place.title(context))) }) { Text(stringResource(R.string.navigate)) }
     }
 }
 
-/** In the colour of what each one sends. As on the site, one for each question, numbered when there are more. */
+/** In the colour of what each one sends. [photo]: the place that wants one, sent from the app. As on the site, one for each question, numbered when there are more. */
 @Composable
 fun SendButtons(photo: String?, answers: List<String>) {
     val context = LocalContext.current
-    if (photo != null) Button({ context.go(Alerts.open(photo)) }, colors = ButtonDefaults.buttonColors(NeedColours.photo, NeedColours.onPhoto)) {
+    if (photo != null) Button({ context.startActivity(SendActivity.intent(context, photo)) }, colors = ButtonDefaults.buttonColors(NeedColours.photo, NeedColours.onPhoto)) {
         Text(stringResource(R.string.send_photo))
     }
     answers.forEachIndexed { i, link ->
@@ -273,11 +285,11 @@ private data class Sheet(
 )
 
 /** The map as an image, with the chargers that go on top of it. */
-private class Picture(val scene: Scene, val marks: List<Mark>, val image: ImageBitmap)
+internal class Picture(val scene: Scene, val marks: List<Mark>, val image: ImageBitmap)
 
 /** North is up. The person is in the middle, and the outer ring is the radius, [metres], which two fingers change. */
 @Composable
-private fun Radar(scene: Scene, metres: Int, shown: String?, description: String, steps: List<CustomAccessibilityAction>, onRadius: (Int) -> Unit, onChoose: (String?) -> Unit) {
+private fun Radar(state: RadarState, scene: Scene, metres: Int, shown: String?, description: String, steps: List<CustomAccessibilityAction>, onRadius: (Int) -> Unit, onChoose: (String?) -> Unit) {
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
     val colours = MaterialTheme.colorScheme
@@ -287,7 +299,7 @@ private fun Radar(scene: Scene, metres: Int, shown: String?, description: String
     val choose by rememberUpdatedState(onChoose)
     val radius by rememberUpdatedState(metres)
     val settle by rememberUpdatedState(onRadius)
-    // The radius under the fingers, and then the one they settled on until [metres] is that one.
+    // The radius under the fingers, and then the one they left until [metres] is that one.
     var pinched by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(metres) { pinched = null }
     // The picture there is, stretched to the radius wanted, until the one for it is drawn.
@@ -299,8 +311,8 @@ private fun Radar(scene: Scene, metres: Int, shown: String?, description: String
     ))
     // A city's streets take a while to draw, so never on the main thread. One that is under way
     // gets finished: on a slow phone, starting over at each new position would never end.
-    val picture by produceState<Picture?>(null) {
-        snapshotFlow { sheet }.conflate().collect { if (it.side > 0) value = withContext(Dispatchers.Default) { it.draw() } }
+    LaunchedEffect(Unit) {
+        snapshotFlow { sheet }.conflate().collect { if (it.side > 0) state.picture = withContext(Dispatchers.Default) { it.draw() } }
     }
     Canvas(
         Modifier.fillMaxWidth().onSizeChanged { side = it.width }.aspectRatio(1f).clip(CircleShape).background(ground.land)
@@ -316,11 +328,12 @@ private fun Radar(scene: Scene, metres: Int, shown: String?, description: String
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             if (event.changes.count { it.pressed } > 1) {
                                 pinching = true
-                                pinched = ((pinched ?: radius.toFloat()) / event.calculateZoom()).coerceIn(RADII.first() / 1.2f, RADII.last() * 1.2f)
+                                pinched = ((pinched ?: radius.toFloat()) / event.calculateZoom()).coerceIn(RADII.first().toFloat(), RADII.last().toFloat())
                             }
                             if (pinching) event.changes.forEach { it.consume() }
                         } while (event.changes.any { it.pressed })
-                        if (pinching) settled = radiusAfter(radius, radius / (pinched ?: radius.toFloat()).toDouble(), RADII).takeIf { it != radius }
+                        // Where they left it, and not at the nearest of [RADII]: the map would jump.
+                        if (pinching) settled = pinched?.roundToInt()?.takeIf { it != radius }
                     } finally {
                         pinched = settled?.toFloat()
                     }
@@ -330,14 +343,14 @@ private fun Radar(scene: Scene, metres: Int, shown: String?, description: String
             .pointerInput(Unit) {
                 detectTapGestures { tap ->
                     val middle = Offset(size.width / 2f, size.height / 2f)
-                    val away = { mark: Mark -> (middle + (mark.at - middle) * (picture?.let(::stretch) ?: 1f) - tap).getDistance() }
-                    val mark = picture?.marks.orEmpty().minByOrNull(away)?.takeIf { away(it) <= 24.dp.toPx() }
+                    val away = { mark: Mark -> (middle + (mark.at - middle) * (state.picture?.let(::stretch) ?: 1f) - tap).getDistance() }
+                    val mark = state.picture?.marks.orEmpty().minByOrNull(away)?.takeIf { away(it) <= 24.dp.toPx() }
                     // Another tap on the same mark goes on to the next place in it.
                     choose(mark?.places?.let { it[(it.indexOfFirst { p -> p.id == current } + 1) % it.size].id })
                 }
             },
     ) {
-        val p = picture ?: return@Canvas
+        val p = state.picture ?: return@Canvas
         val stretch = stretch(p)
         scale(stretch) { drawImage(p.image) }
         // The person goes under the chargers: standing at one, that is the one to see.
@@ -418,7 +431,7 @@ private fun Sheet.draw(): Picture {
 }
 
 /** Places that would cover one another are one mark. The first has the nearest place. */
-private class Mark(val at: Offset, val places: MutableList<Place>) {
+internal class Mark(val at: Offset, val places: MutableList<Place>) {
     val radius get() = if (places.size == 1) 6.dp else if (places.size < 100) 11.dp else 14.dp
 }
 

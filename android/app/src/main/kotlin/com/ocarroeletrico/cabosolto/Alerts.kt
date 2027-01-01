@@ -87,7 +87,7 @@ object Alerts {
             .setWhen(now)
             .setAutoCancel(true)
             .setContentIntent(activity(context, open(links.page)))
-        if (p.photo) b.addAction(0, context.getString(R.string.send_photo), activity(context, open(links.photo)))
+        if (p.photo) b.addAction(0, context.getString(R.string.send_photo), activity(context, SendActivity.intent(context, p.id)))
         // Android shows three buttons at most: one for the first question. The app has them all.
         answerLinks(p.asks.map { it.id }, english(context)).firstOrNull()?.let { b.addAction(0, context.getString(R.string.answer), activity(context, open(it))) }
         b.addAction(0, context.getString(R.string.navigate), activity(context, navigate(p.lat, p.lon, title)))

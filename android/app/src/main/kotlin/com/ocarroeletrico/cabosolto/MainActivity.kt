@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -213,20 +214,21 @@ private fun Home() {
     }
 
     val appSettings = { context.go(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
-    var licence by rememberSaveable { mutableStateOf(false) }
-    if (licence) AlertDialog(
-        onDismissRequest = { licence = false },
-        confirmButton = { TextButton({ licence = false }) { Text(stringResource(R.string.close)) } },
-        title = { Text(stringResource(R.string.font_licence)) },
+    var licence by rememberSaveable { mutableStateOf<Int?>(null) }
+    licence?.let { shown -> AlertDialog(
+        onDismissRequest = { licence = null },
+        confirmButton = { TextButton({ licence = null }) { Text(stringResource(R.string.close)) } },
+        title = { Text(stringResource(shown)) },
         text = {
             val resources = LocalResources.current
-            val text = remember { resources.openRawResource(R.raw.ofl_nunito).bufferedReader().use { it.readText() } }
+            val text = remember { resources.openRawResource(if (shown == R.string.font_licence) R.raw.ofl_nunito else R.raw.apache_faces).bufferedReader().use { it.readText() } }
             Text(text, Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
         },
-    )
+    ) }
 
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val list = rememberLazyListState()
+    val radar = remember { RadarState() }
     val scope = rememberCoroutineScope()
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -240,7 +242,8 @@ private fun Home() {
         val offer = update.version?.takeIf { trip == null || settings.always && always }
         if (offer != null && !update.later) item { UpdateCard(offer, update, installs, { app.scope.launch { app.updates.install() } }) { app.updates.later(true) } }
         item { TripCard(trip, places, onStart = { ready(Then.Trip) }, onStop = { TripService.stop(context) }, onRetry = { app.scope.launch { app.feed.refresh(maxAgeMs = 0) } }) }
-        item { RadarCard(trip, places, settings, located, now, onAsk = { ready(Then.Map) }) { app.store.change(it) } }
+        item { SendHome(app) }
+        item { RadarCard(radar, trip, places, settings, located, now, onAsk = { ready(Then.Map) }) { app.store.change(it) } }
         item {
             Box {
                 Toggle(R.string.always, settings.always) { on -> if (on) ready(Then.Always) else app.store.change { it.copy(always = false) } }
@@ -280,7 +283,8 @@ private fun Home() {
             Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 TextButton({ context.go(Alerts.open("https://cabosolto.ocarroeletrico.com/" + if (Alerts.english(context)) "en/" else "")) }) { Text(stringResource(R.string.open_site)) }
                 Text(stringResource(R.string.footer), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton({ licence = true }) { Text(stringResource(R.string.font_licence)) }
+                TextButton({ licence = R.string.font_licence }) { Text(stringResource(R.string.font_licence)) }
+                TextButton({ licence = R.string.faces_licence }) { Text(stringResource(R.string.faces_licence)) }
                 Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (offer != null && update.later) TextButton({
                     app.updates.later(false)
@@ -303,7 +307,7 @@ private fun Header() = Row(Modifier.widthIn(max = 600.dp).fillMaxWidth(), Arrang
 }
 
 @Composable
-private fun Box(colour: Color = MaterialTheme.colorScheme.surfaceBright, content: @Composable ColumnScope.() -> Unit) = Card(
+internal fun Box(colour: Color = MaterialTheme.colorScheme.surfaceBright, content: @Composable ColumnScope.() -> Unit) = Card(
     Modifier.widthIn(max = 600.dp).fillMaxWidth(), RoundedCornerShape(20.dp),
     CardDefaults.cardColors(containerColor = colour, contentColor = MaterialTheme.colorScheme.onSurface),
 ) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp), content = content) }
@@ -345,6 +349,15 @@ private fun TripCard(trip: Trip?, places: Places, onStart: () -> Unit, onStop: (
             places.list.isNotEmpty() -> Text(pluralStringResource(R.plurals.data_count, places.list.size, places.list.size), style = MaterialTheme.typography.bodyMedium, color = muted)
         }
     }
+
+@Composable
+private fun SendHome(app: App) = Section(R.string.send_photos) {
+    val context = LocalContext.current
+    val left = app.sender.left
+    Text(stringResource(R.string.send_home))
+    if (left > 0) Text(pluralStringResource(R.plurals.send_left, left, left), color = MaterialTheme.colorScheme.primary)
+    Button({ context.startActivity(SendActivity.intent(context)) }, colors = ButtonDefaults.buttonColors(NeedColours.photo, NeedColours.onPhoto)) { Text(stringResource(R.string.send_photos)) }
+}
 
 @Composable
 private fun UpdateCard(version: String, update: Update, allowed: Boolean, onInstall: () -> Unit, onLater: () -> Unit) = Box(MaterialTheme.colorScheme.secondaryContainer) {
@@ -393,7 +406,7 @@ private fun GivenCard(g: Given, now: Long) = Box {
         Text(ago(context, g.timeMs, now), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SendButtons(if (g.photo) links.photo else null, answers)
+        SendButtons(g.id.takeIf { g.photo }, answers)
         FilledTonalButton({ context.go(Alerts.navigate(g.lat, g.lon, g.name)) }) { Text(stringResource(R.string.navigate)) }
     }
 }

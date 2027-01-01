@@ -15,7 +15,7 @@
 | `site/` | Static site assets (`site.css`, `boot.js`, `app.js`, `nominatim.js`, `streets.js`, `site.webmanifest`, `CNAME`, `robots.txt`, `llms.txt`, the `og-*.png` link-preview images, the `android-*.webp` screenshots of the app and the IndexNow key file) | GitHub Pages build |
 | `scripts/build-site.py` | Stdlib-only static site generator (builds PT/EN pages, the Android app's install page (`/android/`), group page from `brand/group.json`, `sitemap.xml`, and validates strict CSP) | CI and Pages deploy |
 | `scripts/make-og-image.py` | Draws `site/og-pt.png` and `site/og-en.png` with a local Chromium. Run by hand when the mascot or the text changes | Nobody at build time |
-| `android/` | Prototype Android app: silent alerts for places ahead that need a photo or an answer. Its own Gradle build, see [`android/README.md`](android/README.md) | People who install the APK |
+| `android/` | Prototype Android app: silent alerts for places ahead that need a photo or an answer, and sending the photos to olh'o'posto. Its own Gradle build, see [`android/README.md`](android/README.md) | People who install the APK |
 | `brand/` | Git submodule of [CarregaErvilhas/Brand](https://github.com/CarregaErvilhas/Brand) (Nunito font, group data, mascots, `install.js`, `vizinho.js`) | Site build |
 | `SHA256SUMS` | SHA-256 digests of `volta.js`, `volta-ui.js`, and `volta.css` | `check.py` |
 | `check.py` | Stdlib-only verifier for the kit, a built site (`--against <dir>`) or the code that shows the game elsewhere (`--client <file>…`) | CI here and in the MCP consumers |

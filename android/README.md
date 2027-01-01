@@ -1,6 +1,6 @@
 # Cabo Solto for Android
 
-A silent alert when an EV charging location ahead of you needs a photo or an answer. Tapping the alert opens [olh'o'posto](https://olhaoposto.ocarroeletrico.com/).
+A silent alert when an EV charging location ahead of you needs a photo or an answer, and a way to send the photos to [olh'o'posto](https://olhaoposto.ocarroeletrico.com/).
 
 **State:** prototype. Installed from an APK, not from the Play Store.
 
@@ -8,14 +8,18 @@ A silent alert when an EV charging location ahead of you needs a photo or an ans
 
 | Path | What |
 | --- | --- |
-| `core/` | Plain Kotlin, no Android. `Missions.kt` reads olh'o'posto's list of missions, as `readMissions()` in `../volta.js` does, and changes nothing in it; `AlertEngine.kt` decides when to alert; `simulatedDrive()` makes a test trip; `BaseMap.kt` (roads and towns) and `Streets.kt` (streets, from a PMTiles file) are what the map is drawn on |
-| `app/` | The app: `TripService` (location while trip mode is on), `Alerts` (notifications), `Feed` (the public list), `Store` (what is kept on the phone), `MainActivity` (the screen), `RadarCard` (the map), `Here` (the position while the map is on screen), `StreetMap` (downloads and keeps the streets), `Updates` (finds and installs new versions) |
+| `core/` | Plain Kotlin, no Android. `Missions.kt` reads olh'o'posto's list of missions, as `readMissions()` in `../volta.js` does, and changes nothing in it; `AlertEngine.kt` decides when to alert; `simulatedDrive()` makes a test trip; `BaseMap.kt` (roads and towns) and `Streets.kt` (streets, from a PMTiles file) are what the map is drawn on; `Sending.kt` (what each photo needs, the place it goes to, what the server answers), `PhotoFile.kt` (position and date, and a file with nothing else in it), `Mosaic.kt` and `Faces.kt` are olh'o'posto's upload page in Kotlin |
+| `app/` | The app: `TripService` (location while trip mode is on), `Alerts` (notifications), `Feed` (the public list), `Store` (what is kept on the phone), `MainActivity` (the screen), `RadarCard` (the map), `Here` (the position while the map is on screen), `StreetMap` (downloads and keeps the streets), `Updates` (finds and installs new versions), `SendActivity` and `ZoneEditor` (the screen that sends photos), `Sender` (the photos and everything done to them), `PhotoFiles` (opens, blurs and encodes them), `FaceFinder` (suggests the faces), `Account` (signing in), `Api` (olh'o'posto) |
 
 ## Decisions
 
-- **The position never leaves the phone.** The public list, and the map's main roads and towns, are downloaded whole, and the matching happens on the phone.
+- **For alerts and the map, the position never leaves the phone.** The public list, and the map's main roads and towns, are downloaded whole, and the matching happens on the phone.
 - **The app has no rules about places.** Which ones exist, their names and texts come from the list. The app only leaves out what the person turned off (photos, questions, unconfirmed places).
 - **The streets are asked for by area, never by position.** Up to a radius of 2 km the map draws them from the group's own copy of OpenStreetMap (`maptiles.ocarroeletrico.com`), too big to download whole. The app asks for blocks about 15 km wide, so our server learns the area, and near the edge of a block it asks for the next one too. The app says so before it asks for the location, and "Show streets" turns it off.
+- **Only sending photos needs an account.** The person signs in with OpenStreetMap in the phone's browser, and the app gets a token that can only send photos (`src/appauth.ts` in olh'o'posto). It is kept encrypted with a key of the phone's Keystore. Signing out deletes it from the phone and asks olh'o'posto to revoke it. Without a connection it can't, and the app says so: the person revokes "Cabo Solto (Android)" on their account page.
+- **No access to the gallery.** Android's picker hands over only the photos chosen. The app asks it for where they were taken (`EXTRA_REQUEST_LOCATION_METADATA_ACCESS`), and Android asks the person. Without that question, whether the position comes depends on the picker and on the app the photo is from: most leave it out, and the person finds the place nearby or by name. When it does come, it is used, and sent to the moderators, like any other.
+- **Nothing in a photo but the picture.** What is sent is drawn on a new bitmap, never the decoder's: that one brings the brightness map of an Ultra HDR photo, which shows what was blurred. Every file is checked before it leaves.
+- **Faces are suggested, number plates are marked by hand.** The model is the one olh'o'posto's page uses, on LiteRT alone: MediaPipe's own library brings Google's `datatransport`. It sometimes takes a hand for a face, and misses small ones: the person decides. It adds about 4 MB to the download.
 - **No Google Play Services.** Android's own `LocationManager` works on every phone.
 - **Trip mode is a foreground service** started from the open app. It needs location only "while using the app", and stops by itself after 45 minutes in the same place.
 - **"Always" is optional and off by default.** It needs the background location permission, and comes back after a restart. After 5 minutes in the same place it checks the position every 30 seconds instead of every 2, until the phone moves again.
@@ -38,7 +42,7 @@ JDK 17 or newer and the Android SDK (platform 37.2).
 ./gradlew :core:test :app:lint
 ```
 
-`prototipo` is for trying changes. It installs next to the real app, and it is signed with the debug key of the machine that builds it: an APK from another machine doesn't install over it, so uninstall first. Every pull request that touches the app keeps one, `cabosolto-prototipo`, in the artifacts of the **Android** workflow.
+`prototipo` is for trying changes. It installs next to the real app, and it is signed with the debug key of the machine that builds it: an APK from another machine doesn't install over it, so uninstall first. To try sending photos without touching the real site, run olh'o'posto's Worker on this computer. It is in another repository: clone [OlhaOPosto](https://github.com/CarregaErvilhas/OlhaOPosto) and, in its `worker/` folder, run `npm ci`, `npm run db:local`, `npm run import:local` and `npx wrangler dev --local-upstream localhost:8787 --upstream-protocol http`. Then, back here, `adb reverse tcp:8787 tcp:8787` and build with `-Psite=http://localhost:8787`. Without those two flags the Worker takes itself for the real site. Every pull request that touches the app keeps one, `cabosolto-prototipo`, in the artifacts of the **Android** workflow.
 
 ## Release
 
