@@ -15,11 +15,6 @@ class VersionsTest {
         assertNull("no release at all", appVersionIn(page))
     }
 
-    // workers/download/test has the other side of this address.
-    @Test fun `downloads a version by its number`() {
-        assertEquals("https://download.ocarroeletrico.com/cabosolto-0.8.1.apk", apkUrl("0.8.1"))
-    }
-
     @Test fun `compares numbers, not text`() {
         assertTrue(isNewer("0.10.0", "0.9.9"))
         assertTrue(isNewer("1.0.0", "0.99.99"))

@@ -8,8 +8,8 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import androidx.core.content.IntentCompat
 import androidx.core.content.edit
+import com.ocarroeletrico.core.APK_URL
 import com.ocarroeletrico.core.LATEST_URL
-import com.ocarroeletrico.core.apkUrl
 import com.ocarroeletrico.core.appVersionIn
 import com.ocarroeletrico.core.isNewer
 import kotlinx.coroutines.CancellationException
@@ -77,7 +77,7 @@ class Updates(private val context: Context) {
 
     /** Downloads the new version straight into Android's installer, which then asks the person. */
     suspend fun install() {
-        val version = _state.value.version ?: return
+        if (_state.value.version == null) return
         if (_state.getAndSetBusy()) return
         Alerts.hush(context)
         try {
@@ -91,7 +91,7 @@ class Updates(private val context: Context) {
                 _state.update { it.copy(session = id) }
                 try {
                     installer.openSession(id).use { session ->
-                        connect(apkUrl(version)) { c ->
+                        connect(APK_URL) { c ->
                             if (c.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${c.responseCode}")
                             val size = c.contentLengthLong
                             session.openWrite("cabosolto.apk", 0, size).use { out ->
