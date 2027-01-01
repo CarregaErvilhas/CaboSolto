@@ -228,17 +228,17 @@ private fun Shown(s: Scene, shown: Pair<Place, Double>, isNearest: Boolean) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Photos and answers are for when the car has stopped.
         if ((s.fix.speed ?: 0.0) < AlertEngine.MOVING_MPS) {
-            SendButtons(if (place.photo) links.photo else null, answers)
+            SendButtons(place.id.takeIf { place.photo }, answers)
         }
         FilledTonalButton({ context.go(Alerts.navigate(place.lat, place.lon, place.title(context))) }) { Text(stringResource(R.string.navigate)) }
     }
 }
 
-/** In the colour of what each one sends. As on the site, one for each question, numbered when there are more. */
+/** In the colour of what each one sends. [photo]: the place that wants one, sent from the app. As on the site, one for each question, numbered when there are more. */
 @Composable
 fun SendButtons(photo: String?, answers: List<String>) {
     val context = LocalContext.current
-    if (photo != null) Button({ context.go(Alerts.open(photo)) }, colors = ButtonDefaults.buttonColors(NeedColours.photo, NeedColours.onPhoto)) {
+    if (photo != null) Button({ context.startActivity(SendActivity.intent(context, photo)) }, colors = ButtonDefaults.buttonColors(NeedColours.photo, NeedColours.onPhoto)) {
         Text(stringResource(R.string.send_photo))
     }
     answers.forEachIndexed { i, link ->

@@ -29,7 +29,7 @@
     <string name="update_open">Tap to open the app and update.</string>
 
     <string name="map">Around you</string>
-    <string name="map_ask">See which chargers nearby need a photo or an answer. The map uses your precise location, which never leaves your phone. To draw the streets, it only asks our server for a map of your area, about 15 km across.</string>
+    <string name="map_ask">See which chargers nearby need a photo or an answer. The map uses your precise location, and keeps it on your phone. To draw the streets, it only asks our server for a map of your area, about 15 km across.</string>
     <string name="map_show">Show the map</string>
     <plurals name="map_count">
         <item quantity="one">%1$d charger to check within %2$s</item>
@@ -67,7 +67,7 @@
     <string name="need_always">To stay on, Cabo Solto needs location set to “Allow all the time” in its app permissions.</string>
 
     <string name="gps_off">Location is off on this phone.</string>
-    <string name="need_location">Cabo Solto needs your precise location to know which chargers are ahead. It never leaves your phone.</string>
+    <string name="need_location">Cabo Solto needs your precise location to know which chargers are ahead. Alerts keep it on your phone.</string>
     <string name="need_notifications">Notifications are off, so you won\'t get any alerts.</string>
     <string name="open_settings">Open settings</string>
 
@@ -126,7 +126,7 @@
     <string name="language">Language (Idioma)</string>
     <string name="language_system">System default</string>
 
-    <string name="footer">Your exact location never leaves your phone. Charger data from olh\'o\'posto and Postos PT.</string>
+    <string name="footer">Alerts and the map never send your exact location anywhere. When you send photos, olh\'o\'posto gets where each was taken and, if you use “Near me”, your location rounded to about 100 m. Charger data from olh\'o\'posto and Postos PT.</string>
     <string name="open_site">Go to the Cabo Solto website</string>
     <string name="version">Version %1$s</string>
 
@@ -151,5 +151,197 @@
     <string name="mark_seen">Mark as read</string>
     <string name="no_app">You don\'t have an app that can open this.</string>
     <string name="font_licence">Font licence (Nunito)</string>
+    <string name="faces_licence">Face search licence (LiteRT and BlazeFace)</string>
     <string name="close">Close</string>
+
+    <!-- Sending photos. The same words as olh'o'posto's upload page. -->
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="send_photos">Send photos</string>
+    <string name="send_home">Taken photos of a charger? Send them to olh\'o\'posto from here. Faces and number plates are blurred on your phone, before anything leaves it.</string>
+    <plurals name="send_left">
+        <item quantity="one">You have %1$d photo to send.</item>
+        <item quantity="other">You have %1$d photos to send.</item>
+    </plurals>
+    <string name="sign_in_title">Sign in to send photos</string>
+    <string name="sign_in_text">You need an OpenStreetMap account, which is free. You sign in with your phone\'s browser, so the app never sees your password. Everything else here works without an account.</string>
+    <string name="sign_in_kept">The app keeps your name on the phone, and a key that can only send photos. Sign out whenever you like.</string>
+    <string name="sign_in_photos_wait">The photos you chose are waiting, with everything you filled in.</string>
+    <string name="sign_in">Sign in with OpenStreetMap</string>
+    <string name="sign_in_cancelled">You didn\'t sign in.</string>
+    <string name="sign_in_failed">Couldn\'t sign in. Check your connection and try again.</string>
+    <string name="sign_in_full">You already have the most active tokens olh\'o\'posto allows. Revoke one on your account page, then try again.</string>
+    <string name="sign_in_ended">olh\'o\'posto no longer recognises your sign-in. Sign in again to send the photos.</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_here_only">You\'re signed out on this phone, but olh\'o\'posto couldn\'t be told. Revoke “Cabo Solto (Android)” on your account page on the site.</string>
+    <string name="account">Account</string>
+    <string name="signed_in">Signed in as %1$s.</string>
+    <string name="my_photos">My uploads</string>
+    <string name="help">Help</string>
+    <string name="privacy">Privacy</string>
+    <string name="terms">Terms of use</string>
+
+    <string name="step_place">1 · Place</string>
+    <string name="place_for">For photo %1$d.</string>
+    <string name="kind_station">Station</string>
+    <string name="kind_location">Location</string>
+    <string name="kind_station_help">One charger: the whole of it, a socket or the rating plate.</string>
+    <string name="kind_location_help">The whole place around the chargers: the car park, the shopping centre, the service area.</string>
+    <string name="near_me">Near me</string>
+    <string name="near_photo">Near the photo</string>
+    <string name="near_me_help">To search, olh\'o\'posto gets your location rounded to about 100 m.</string>
+    <string name="find">Search</string>
+    <string name="find_station">Find a station</string>
+    <string name="find_station_help">Code, town, address or operator.</string>
+    <string name="find_location">Find a location</string>
+    <string name="find_location_help">Name, address or town.</string>
+    <string name="add_station">Station not listed? Add it on the site</string>
+    <string name="place_searching">Searching…</string>
+    <string name="place_locating">Finding your location…</string>
+    <string name="place_no_fix">Couldn\'t find where you are. Search by name or code instead.</string>
+    <string name="place_failed">Couldn\'t reach olh\'o\'posto. Try again.</string>
+    <string name="place_short">Type at least two letters or numbers.</string>
+    <string name="place_gone">That place is no longer available. Choose another.</string>
+    <string name="place_previous">Use the previous photo\'s place: %1$s</string>
+    <string name="place_change">Change the place</string>
+    <string name="place_far">This photo\'s location says it was taken %1$s from this place. Check that it is the right one.</string>
+    <string name="place_of_location">Stations at this location. Choose the one in the photo:</string>
+    <string name="place_alone">Station %1$s is not part of any location. These are the locations around it:</string>
+    <string name="stations_near_you">Stations within 500 m of you. Choose the one in the photo:</string>
+    <string name="stations_near_photo">Stations within 500 m of the photo. Choose the right one:</string>
+    <string name="stations_found">Stations found. Choose the one in the photo:</string>
+    <string name="stations_none_near">No stations within 500 m. Search by code, town or operator.</string>
+    <string name="stations_none">No station found.</string>
+    <string name="locations_near_you">Locations within 500 m of you. Choose the one in the photo:</string>
+    <string name="locations_near_photo">Locations within 500 m of the photo. Choose the right one:</string>
+    <string name="locations_found">Locations found. Choose the one in the photo:</string>
+    <string name="locations_none_near">No locations within 500 m. A station on its own is not a location: choose “Station”.</string>
+    <string name="locations_none">No location found. If all you have is a station\'s code, find it under “Station”, then switch to “Location”.</string>
+    <string name="gps_none">This photo has no location. Choose the place.</string>
+    <string name="gps_left_out">Android left this photo\'s location out. Choose the place.</string>
+    <string name="gps_left_out_placed">Android left this photo\'s location out, so it can\'t be compared with the place. Check that it is the right one.</string>
+    <string name="level_hub">Location · hub</string>
+    <string name="level_area">Location · charging station</string>
+    <string name="building">Under construction</string>
+    <string name="floor">floor %1$s</string>
+    <string name="part_of">Part of %1$s</string>
+    <string name="use_whole">Choose the whole location: %1$s</string>
+    <string name="use_area">Choose only this area: %1$s</string>
+    <string name="open_station">Open the station page</string>
+    <string name="open_location">Open the location page</string>
+    <string name="has_photo">Has a photo</string>
+    <string name="shots_none">No photos yet: yours could be the first.</string>
+    <plurals name="shots">
+        <item quantity="one">%1$d published photo</item>
+        <item quantity="other">%1$d published photos</item>
+    </plurals>
+    <string name="shot_main">Main photo</string>
+    <string name="shot_other">Another photo</string>
+    <plurals name="stations_here">
+        <item quantity="one">%1$d station at this location, %2$d without a photo</item>
+        <item quantity="other">%1$d stations at this location, %2$d without a photo</item>
+    </plurals>
+    <plurals name="sockets_here">
+        <item quantity="one">%1$d socket, %2$d without a photo</item>
+        <item quantity="other">%1$d sockets, %2$d without a photo</item>
+    </plurals>
+    <string name="socket">Socket %1$d</string>
+    <string name="plug_type_2">Type 2</string>
+
+    <string name="step_photos">2 · Photos</string>
+    <string name="photos_help">Choose several if you like: fill them in one at a time, then send all that are ready.</string>
+    <string name="photos_location">If Android asks, include the location: you\'ll see what is near each photo.</string>
+    <string name="photos_choose">Choose photos</string>
+    <string name="photos_more">Choose more photos</string>
+    <string name="photo_n">Photo %1$d</string>
+    <string name="photo_n_open">Photo %1$d, open</string>
+    <string name="photo_remove">Remove</string>
+    <string name="photo_remove_n">Remove photo %1$d</string>
+    <string name="need_open">Not looked at yet: tap to open</string>
+    <string name="need_place">Needs a place</string>
+    <string name="need_category">Needs what it shows</string>
+    <string name="need_socket">Needs the socket</string>
+    <string name="need_privacy">Needs the privacy check</string>
+    <string name="state_ready">Ready</string>
+    <string name="state_not_sent">Not sent</string>
+    <string name="state_waiting">Sent, waiting for a moderator</string>
+    <string name="state_published">Sent and published</string>
+
+    <string name="step_shows">3 · What it shows</string>
+    <string name="category_station">Station</string>
+    <string name="category_station_help">The whole charger, with the bay in front.</string>
+    <string name="category_socket">Socket</string>
+    <string name="category_socket_help">One socket or cable, with its code sticker.</string>
+    <string name="category_plate">Plate</string>
+    <string name="category_plate_help">The rating plate: model, serial number, V, A and kW.</string>
+    <string name="sockets">Which socket?</string>
+    <string name="sockets_help">The one with the code on its sticker.</string>
+    <string name="sockets_none">This station has no sockets with a code. Choose “Station” or “Plate”.</string>
+    <string name="part_overview">Overview</string>
+    <string name="part_overview_help">The whole place, as you see it arriving.</string>
+    <string name="part_entrance">Entrance</string>
+    <string name="part_entrance_help">Where you go in to reach the chargers.</string>
+    <string name="part_signs">Signs</string>
+    <string name="part_signs_help">The signs that lead to the chargers.</string>
+
+    <string name="step_blur">4 · Privacy</string>
+    <string name="blur_help">Faces are looked for on your phone, and suggested as areas to blur. Some won\'t be faces: tap an area to turn it off. Number plates you mark yourself.</string>
+    <string name="blur_photo">The photo as it will be sent, with the blurred areas</string>
+    <string name="faces_searching">Looking for faces…</string>
+    <string name="faces_find">Look for faces again</string>
+    <string name="faces_none">No faces found. Check for yourself, and mark the number plates.</string>
+    <string name="faces_one">What looked like a face is blurred. Check it, and mark the number plates.</string>
+    <string name="faces_many">%1$d areas that looked like faces are blurred. Check them, and mark the number plates.</string>
+    <string name="faces_failed">This phone couldn\'t look for faces. Mark the faces and number plates yourself.</string>
+    <string name="zones_none">Nothing is blurred. Mark every face and number plate that can be read.</string>
+    <string name="zones_count">%1$d of %2$d areas blurred. Drag an area to move it, or pinch the photo to get closer.</string>
+    <string name="zone_drawing">Drag your finger over the face or number plate.</string>
+    <string name="zone_draw">Mark an area</string>
+    <string name="zone_add">Area in the middle</string>
+    <string name="zone">Area %1$d</string>
+    <string name="zone_face">Area %1$d, suggested</string>
+    <string name="zone_delete">Delete</string>
+    <string name="zone_delete_name">Delete area %1$d</string>
+    <string name="zone_left">Move left</string>
+    <string name="zone_right">Move right</string>
+    <string name="zone_up">Move up</string>
+    <string name="zone_down">Move down</string>
+    <string name="zone_wider">Make wider</string>
+    <string name="zone_narrower">Make narrower</string>
+    <string name="zone_taller">Make taller</string>
+    <string name="zone_shorter">Make shorter</string>
+    <string name="no_people">I confirm there are no readable faces or number plates in this photo.</string>
+
+    <string name="step_send">5 · Send</string>
+    <string name="send_exif">The photo leaves with no hidden data. Its date goes separately, and is published with it. Its location goes too, only for the moderators, and is never published.</string>
+    <string name="licence">I took the photos I am sending, accept the terms of use and publish them under CC BY-SA 4.0, with permission for derived data under ODbL.</string>
+    <string name="licence_first">Before sending, confirm that you took the photos and accept the terms.</string>
+    <string name="send">Send the photos that are ready</string>
+    <plurals name="send_ready">
+        <item quantity="one">Send %1$d photo</item>
+        <item quantity="other">Send %1$d photos</item>
+    </plurals>
+    <string name="send_rest">%1$d of %2$d ready. The others stay in the list, with what you have filled in.</string>
+    <string name="going">Sending photo %1$d of %2$d…</string>
+    <string name="going_waiting">Photo %1$d of %2$d. olh\'o\'posto takes 6 a minute: sending goes on by itself in a minute.</string>
+    <string name="going_keep">Keep the app open until it is done.</string>
+    <plurals name="sent">
+        <item quantity="one">%1$d photo sent. Thank you!</item>
+        <item quantity="other">%1$d photos sent. Thank you!</item>
+    </plurals>
+    <string name="sent_some">%1$d of %2$d sent</string>
+    <string name="sent_waiting">A moderator checks everything before it shows on the site.</string>
+    <string name="sent_published">Already on the site.</string>
+    <string name="sent_mixed">Already published: %1$d. Waiting for a moderator: %2$d.</string>
+    <string name="send_again">Send another photo of this place</string>
+    <string name="refused_closed">Uploads are closed right now.</string>
+    <string name="refused_daily">You have reached today\'s limit. Try again tomorrow.</string>
+    <string name="refused_fast">You are sending too fast. Wait a minute and try again.</string>
+    <string name="refused_unavailable">olh\'o\'posto can\'t store photos right now. Try again later.</string>
+    <string name="refused_failed">Couldn\'t send the photo. Check your connection and try again.</string>
+    <string name="refused_duplicate">This photo had already been sent.</string>
+    <string name="refused_target">That station or socket is no longer available. Choose another.</string>
+    <string name="refused_other">The photo didn\'t pass olh\'o\'posto\'s checks. Remove it and choose it again.</string>
+    <string name="refused_unreadable">Couldn\'t open this photo. It has to be a JPEG, PNG or HEIC of up to 40 MB.</string>
+    <string name="refused_not_made">Couldn\'t prepare the photo on this phone. Try again.</string>
 </resources>

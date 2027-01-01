@@ -62,10 +62,10 @@ STATIC_FILES = (
     "llms.txt",
     "og-pt.png",
     "og-en.png",
-    "android-light-pt.webp",
-    "android-dark-pt.webp",
-    "android-light-en.webp",
-    "android-dark-en.webp",
+    "android-map-pt.webp",
+    "android-send-pt.webp",
+    "android-map-en.webp",
+    "android-send-en.webp",
     f"{INDEXNOW_KEY}.txt",
 )
 
@@ -122,16 +122,17 @@ T = {
             ("Mapa da volta", "Para desenhar as ruas por baixo da volta, o navegador pede ao nosso servidor (maptiles.ocarroeletrico.com) o mapa da zona, sempre em quadrados inteiros com cerca de 15 km de lado, ou maiores numa volta mais longa. Se a volta tocar em mais do que um quadrado, pede-os todos. Assim, o servidor fica a saber a zona da volta, mas não o ponto de partida nem as paragens. Como em qualquer pedido, recebe também o teu endereço IP. Mais ninguém recebe estes pedidos: o mapa é uma cópia nossa do OpenStreetMap. Se o navegador indicar que a poupança de dados está ligada, ou se usares as cores de alto contraste do sistema, não o pedimos e a volta aparece só em esquema."),
             ("Dados dos postos", "A página lê uma lista pública, sem cookies nem identificação: os sítios que precisam de uma foto ou de uma resposta, no olh'o'posto (olhaoposto.ocarroeletrico.com)."),
             ("Armazenamento local (localStorage)", "Guardamos apenas no teu navegador: o progresso e as paragens da última volta e a app de mapas escolhida (oce.volta), a preferência de tema (cabosolto.theme), o aviso de instalação PWA (cabosolto-install) e a rotação do widget de vizinhos (oce.vizinho.*). Não usamos cookies nem analítica."),
-            ("App para Android", "A tua posição exata nunca sai do telemóvel: a app descarrega as listas de postos inteiras e compara-as aí. Para desenhar as ruas no mapa, pede ao nosso servidor (maptiles.ocarroeletrico.com) o mapa da zona, em quadrados com cerca de 15 km de lado. Podes desligar isso em «Mostrar as ruas». A app não tem conta, anúncios nem analítica. O ficheiro de instalação vem do GitHub, e é lá que a app vê, cerca de uma vez por dia, se há uma versão nova."),
+            ("App para Android", "Para o mapa e os avisos, a tua posição exata nunca sai do telemóvel: a app descarrega a lista de postos inteira e compara-a aí. Para desenhar as ruas no mapa, pede ao nosso servidor (maptiles.ocarroeletrico.com) o mapa da zona, em quadrados com cerca de 15 km de lado. Podes desligar isso em «Mostrar as ruas». Nada disto precisa de conta, e a app não tem anúncios nem analítica. O ficheiro de instalação vem do GitHub, e é lá que a app vê, cerca de uma vez por dia, se há uma versão nova."),
+            ("App para Android: enviar fotos", "Só para enviar fotos é que precisas de conta, a do OpenStreetMap. Entras no navegador do telemóvel, e a app recebe do olh'o'posto o teu nome e uma chave que só serve para enviar fotos. Guarda-a cifrada no telemóvel, e sair da conta na app apaga-a. Se procurares um sítio «Perto de mim» ou perto da foto, o olh'o'posto recebe essa posição arredondada a cerca de 100 m. A app não pede acesso à galeria: só recebe as fotos que escolheres no Android. As caras são procuradas no telemóvel, e é lá que a foto é desfocada e limpa de todos os dados escondidos antes de sair. A data da foto segue à parte e é publicada com ela. A localização também segue, só para a moderação, e nunca é publicada. A partir daí vale a política de privacidade do olh'o'posto (olhaoposto.ocarroeletrico.com/privacidade)."),
         ],
         "app_title": "App para Android | Cabo Solto — Caça aos Postos",
-        "app_desc": "Instala a app do Cabo Solto no Android: um mapa dos postos por caçar à tua volta e um aviso quando há um mais à frente. Grátis e sem conta.",
+        "app_desc": "Instala a app do Cabo Solto no Android: um mapa dos postos por caçar à tua volta, um aviso quando há um mais à frente e o envio das fotos para o olh'o'posto. Grátis.",
         "app_h1": "A app do Cabo Solto para Android",
-        "app_lead": "Mostra os postos por caçar à tua volta e avisa-te quando há um mais à frente na estrada. Grátis, sem anúncios e sem conta.",
+        "app_lead": "Mostra os postos por caçar à tua volta, avisa-te quando há um mais à frente na estrada e envia as tuas fotos para o olh'o'posto. Grátis e sem anúncios. Só precisas de conta para enviar fotos.",
         "app_get": "Descarregar a app (APK)",
-        "app_needs": "Cerca de 2 MB. Android 10 ou mais recente, com ou sem serviços Google.",
-        "app_shot_light": "O mapa da app no tema claro: as ruas do Porto, o Douro e os postos por caçar em laranja, com o mais próximo a verde",
-        "app_shot_dark": "O mesmo mapa no tema escuro",
+        "app_needs": "Cerca de 6 MB. Android 10 ou mais recente, com ou sem serviços Google.",
+        "app_shot_map": "O mapa da app: as ruas do Porto e os postos por caçar, a laranja os que precisam de foto e a violeta os que precisam de resposta",
+        "app_shot_send": "O envio de fotos na app: o posto escolhido, o que já lá há e o botão para escolher as fotos",
         "app_install_h": "Como se instala",
         "app_install_p": "A app não está na Play Store, por isso o Android pede uma autorização a mais.",
         "app_steps": [
@@ -146,6 +147,8 @@ T = {
             "Um mapa à tua volta, de 1 a 50 km, com o posto mais próximo assinalado.",
             "Avisos em silêncio quando há um posto perto ou mais à frente. Escolhes a antecedência e quantos por hora.",
             "Os avisos também aparecem no ecrã do carro, com Android Auto. A app explica como ligar.",
+            "Envia fotos para o olh'o'posto: escolhes as que já tiraste e a app mostra-te os postos perto de cada uma.",
+            "Desfoca caras e matrículas antes de a foto sair do telemóvel. Sugere as caras; as matrículas marcas tu.",
             "Tocar num aviso abre o posto no olh'o'posto. As fotos são para quando estiveres parado.",
         ],
         "app_update_h": "Como se atualiza",
@@ -159,7 +162,7 @@ T = {
         "app_other_play": "Jogar no navegador",
         "app_other_icon": "Pôr o site no ecrã principal",
         "app_card_h": "Há uma app para Android",
-        "app_card_p": "A app avisa-te quando há um posto por caçar perto de ti ou mais à frente na estrada.",
+        "app_card_p": "A app avisa-te quando há um posto por caçar perto de ti ou mais à frente na estrada, e envia as tuas fotos.",
         "app_card_cta": "Instalar a app",
         "foot_app": "App para Android",
         "foot_code": "Código no GitHub",
@@ -233,16 +236,17 @@ T = {
             ("Trip map", "To draw the streets under the trip, your browser asks our server (maptiles.ocarroeletrico.com) for the map of the area, always in whole squares about 15 km wide, or larger for a longer trip. If the trip touches more than one square, it asks for all of them. So the server learns the area of the trip, but not your starting point or the stops. As with any request, it also gets your IP address. No one else gets these requests: the map is our own copy of OpenStreetMap. If your browser says data saver is on, or you use the system's high contrast colours, we do not ask for it and the trip shows as a sketch only."),
             ("Charger lists", "The page fetches one public list with no cookies or tracking: the places that need a photo or an answer, from olh'o'posto (olhaoposto.ocarroeletrico.com)."),
             ("Local storage (localStorage)", "Stored only in your browser: your last trip stops, checkmarks and chosen maps app (oce.volta), theme preference (cabosolto.theme), PWA install dismissal (cabosolto-install), and sibling widget rotation (oce.vizinho.*). No cookies, no analytics."),
-            ("Android app", "Your exact position never leaves your phone: the app downloads the whole charger lists and does the matching there. To draw the streets on the map, it asks our server (maptiles.ocarroeletrico.com) for the map of your area, in squares about 15 km wide. You can turn that off with “Show streets”. The app has no account, ads or analytics. The install file comes from GitHub, and the app checks there about once a day for a new version."),
+            ("Android app", "For the map and the alerts, your exact position never leaves your phone: the app downloads the whole charger list and does the matching there. To draw the streets on the map, it asks our server (maptiles.ocarroeletrico.com) for the map of your area, in squares about 15 km wide. You can turn that off with “Show streets”. None of this needs an account, and the app has no ads or analytics. The install file comes from GitHub, and the app checks there about once a day for a new version."),
+            ("Android app: sending photos", "Only sending photos needs an account, an OpenStreetMap one. You sign in with your phone’s browser, and olh'o'posto gives the app your name and a key that can only send photos. The app keeps the key encrypted on your phone, and deletes it when you sign out there. If you look for a place “Near me” or near the photo, olh'o'posto gets that position rounded to about 100 m. The app doesn’t ask for access to your gallery: it only gets the photos you choose in Android. Faces are looked for on your phone, and that is where the photo is blurred and cleared of all hidden data before it leaves. The photo’s date goes separately, and is published with it. Its location goes too, only for the moderators, and is never published. From there on, olh'o'posto’s privacy policy applies (olhaoposto.ocarroeletrico.com/en/privacy)."),
         ],
         "app_title": "Android app | Cabo Solto — the EV charger photo hunt",
-        "app_desc": "Get the Cabo Solto app for Android: a map of the chargers around you that need a photo or an answer, and a heads-up when one is ahead. Free, no account.",
+        "app_desc": "Get the Cabo Solto app for Android: a map of the chargers around you that need a photo or an answer, a heads-up when one is ahead, and a way to send your photos to olh'o'posto. Free.",
         "app_h1": "Cabo Solto for Android",
-        "app_lead": "See the chargers around you that need a photo or an answer, and get a heads-up when one is ahead. Free, with no ads and no account.",
+        "app_lead": "See the chargers around you that need a photo or an answer, get a heads-up when one is ahead, and send your photos to olh'o'posto. Free, with no ads. You only need an account to send photos.",
         "app_get": "Download the app (APK)",
-        "app_needs": "About 2 MB. Android 10 or later, with or without Google services.",
-        "app_shot_light": "The app’s map in the light theme: Porto’s streets, the Douro and the chargers to visit in orange, with the nearest one in teal",
-        "app_shot_dark": "The same map in the dark theme",
+        "app_needs": "About 6 MB. Android 10 or later, with or without Google services.",
+        "app_shot_map": "The app’s map: Porto’s streets and the chargers to visit, orange for those that need a photo and violet for those that need an answer",
+        "app_shot_send": "Sending photos in the app: the chosen station, what is already there and the button to choose the photos",
         "app_install_h": "How to install it",
         "app_install_p": "The app isn’t on the Play Store, so Android asks for one extra permission.",
         "app_steps": [
@@ -257,6 +261,8 @@ T = {
             "A map of what’s around you, from 1 to 50 km, with the nearest charger marked.",
             "Silent alerts when a charger is nearby or ahead. You choose how early, and how many an hour.",
             "Alerts show on your car’s screen too, with Android Auto. The app explains how to turn that on.",
+            "Sends photos to olh'o'posto: choose the ones you have taken, and the app shows the stations near each.",
+            "Blurs faces and number plates before the photo leaves your phone. It suggests the faces; number plates you mark yourself.",
             "Tapping an alert opens the charger on olh'o'posto. Photos are for when you’ve parked.",
         ],
         "app_update_h": "How to update it",
@@ -270,7 +276,7 @@ T = {
         "app_other_play": "Play in the browser",
         "app_other_icon": "Add the site to your home screen",
         "app_card_h": "There’s an Android app",
-        "app_card_p": "The app gives you a heads-up when a charger nearby or ahead needs a photo or an answer.",
+        "app_card_p": "The app gives you a heads-up when a charger nearby or ahead needs a photo or an answer, and sends your photos.",
         "app_card_cta": "Get the app",
         "foot_app": "Android app",
         "foot_code": "Code on GitHub",
@@ -570,8 +576,8 @@ def render_android_body(lang: str) -> str:
     <p class="app-get"><a class="btn primary" href="{APK_URL}" rel="noopener">{esc(t["app_get"])}</a></p>
     <p class="app-needs">{esc(t["app_needs"])}</p>
     <div class="app-shots">
-      <img src="/android-light-{lang}.webp" alt="{esc(t["app_shot_light"])}" width="660" height="1130">
-      <img src="/android-dark-{lang}.webp" alt="{esc(t["app_shot_dark"])}" width="660" height="1130">
+      <img src="/android-map-{lang}.webp" alt="{esc(t["app_shot_map"])}" width="660" height="1195">
+      <img src="/android-send-{lang}.webp" alt="{esc(t["app_shot_send"])}" width="660" height="1195">
     </div>
     <h2>{esc(t["app_install_h"])}</h2>
     <p>{esc(t["app_install_p"])}</p>
@@ -598,7 +604,8 @@ def render_privacy_body(lang: str) -> str:
     t = T[lang]
     # The app's page links straight to its part.
     anchor = {True: ' id="android"', False: ""}
-    blocks = "\n".join(f"    <h2{anchor['Android' in h]}>{esc(h)}</h2>\n    <p>{esc(p)}</p>" for h, p in t["priv_items"])
+    apps = ("App para Android", "Android app")
+    blocks = "\n".join(f"    <h2{anchor[h in apps]}>{esc(h)}</h2>\n    <p>{esc(p)}</p>" for h, p in t["priv_items"])
     return f"""  <section class="info-section">
     <h1>{esc(t["priv_h1"])}</h1>
     <p class="hero-lead">{esc(t["priv_lead"])}</p>

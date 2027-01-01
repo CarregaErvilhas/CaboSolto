@@ -12,6 +12,8 @@ class App : Application() {
     val feed by lazy { Feed(this) }
     val streets by lazy { StreetMap(this) }
     val updates by lazy { Updates(this) }
+    val account by lazy { Account(this) }
+    val sender by lazy { Sender(this) }
 
     override fun onCreate() {
         super.onCreate()

@@ -1,0 +1,66 @@
+package com.ocarroeletrico.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BlurTest {
+    @Test fun `a mosaic has about 8 blocks across, covers the whole area and is one colour in each`() {
+        val m = Mosaic(Box(0.101f, 0.2f, 0.2f, 0.05f), 2048, 1536)
+        assertTrue(m.columns in 8..9)
+        assertTrue(m.left <= 0.101f * 2048 && m.left + m.w >= 0.301f * 2048)
+        assertTrue(m.top <= 0.2f * 1536 && m.top + m.h >= 0.25f * 1536)
+        // Black and white stripes, thinner than a block, come out as one grey.
+        val stripes = IntArray(m.w * m.h) { if (it % m.w % 2 == 0) -1 else 0xff shl 24 }
+        for (c in m.colours(stripes)) assertEquals(127.0, (c and 255).toDouble(), 6.0)
+    }
+
+    @Test fun `a small area over a large one never brings detail back`() {
+        val face = Zone(Box(0.2f, 0.2f, 0.4f, 0.4f))
+        val eye = Zone(Box(0.3f, 0.3f, 0.05f, 0.05f))
+        for (zones in listOf(listOf(face, eye), listOf(eye, face))) {
+            val drawn = mosaics(zones + eye.copy(on = false), 2048, 1536)
+            assertEquals(2, drawn.size)
+            assertTrue(drawn[0].block < drawn[1].block)
+        }
+    }
+
+    @Test fun `an area at the edge stays inside the photo`() {
+        for (z in listOf(Box(0.97f, 0.97f, 0.03f, 0.03f), Box(0f, 0f, 1f, 1f), Box(0.999f, 0.999f, 0.02f, 0.02f))) {
+            val m = Mosaic(z, 100, 60)
+            assertTrue(m.left >= 0 && m.top >= 0 && m.left + m.w <= 100 && m.top + m.h <= 60 && m.w > 0 && m.h > 0)
+            assertEquals(m.columns * m.rows, m.colours(IntArray(m.w * m.h)).size)
+        }
+        assertEquals(Box(0.8f, 0f, 0.2f, 0.1f), Box(0.7f, 0.05f, 0.2f, 0.1f).changed(dx = 0.5f, dy = -0.5f))
+        assertEquals(MIN_ZONE, Box(0.5f, 0.5f, 0.1f, 0.1f).changed(dw = -1f).w)
+    }
+
+    @Test fun `the parts of a photo cover it, and a small one becomes one face`() {
+        val tiles = Faces.tiles(2048, 1536)
+        assertEquals(10, tiles.size)
+        assertEquals(2048, tiles.maxOf { it.x + it.w })
+        assertEquals(1536, tiles.maxOf { it.y + it.h })
+        val whole = Box(0.4f, 0.4f, 0.1f, 0.1f)
+        val merged = Faces.merge(listOf(whole, Box(0.41f, 0.41f, 0.05f, 0.05f), Box(0.8f, 0.1f, 0.02f, 0.02f)))
+        assertEquals(2, merged.size)
+        assertEquals(0.375f, merged[0].x, 1e-4f)
+        assertEquals(0.15f, merged[0].w, 1e-4f)
+    }
+
+    @Test fun `reads the model's answer for a part of the photo`() {
+        val boxes = FloatArray(Faces.ANCHORS * Faces.COORDS)
+        val scores = FloatArray(Faces.ANCHORS) { -9f }
+        // The two anchors in the middle of the first grid agree on a face 32 of 128 wide.
+        for (i in listOf((8 * 16 + 8) * 2, (8 * 16 + 8) * 2 + 1)) {
+            scores[i] = 3f
+            boxes[i * Faces.COORDS + 2] = 32f
+            boxes[i * Faces.COORDS + 3] = 32f
+        }
+        val found = Faces.read(boxes, scores, Faces.Tile(1000, 0, 1000, 500), 2000, 1000)
+        assertEquals(1, found.size)
+        // Centred at 8.5 of 16 of the square, which the part fills across and half of down.
+        assertEquals(0.5f + 0.5f * (8.5f / 16 - 0.125f), found[0].x, 1e-4f)
+        assertEquals(0.125f, found[0].w, 1e-4f)
+        assertEquals(0.25f, found[0].h, 1e-4f)
+    }
+}
