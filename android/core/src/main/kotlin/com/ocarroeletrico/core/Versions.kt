@@ -5,7 +5,7 @@ private const val RELEASES = "https://github.com/CarregaErvilhas/CaboSolto/relea
 /** Answers with a redirect to the page of the newest release, whose address has its version. */
 const val LATEST_URL = "$RELEASES/latest"
 
-/** The newest APK: a redirect on our own domain, so that Cloudflare counts the downloads, to the file in the release. */
+/** The newest APK: a redirect on our own domain to the file in the release. */
 const val APK_URL = "https://download.ocarroeletrico.com/cabosolto.apk"
 
 /** The app's version in the address of a release: null for the engine's releases, or anything else. */
