@@ -544,7 +544,7 @@ private fun SendCard(s: Sender) = Section(R.string.step_send) {
     Muted(stringResource(R.string.send_exif))
     Check(stringResource(R.string.licence), licence) { licence = it }
     Link(R.string.terms, site(english, "condicoes", "terms"))
-    Button({ s.send() }, Modifier.fillMaxWidth().heightIn(min = 56.dp), licence && ready > 0 && !s.choosing) {
+    Button({ s.send() }, Modifier.fillMaxWidth().heightIn(min = 56.dp), licence && ready > 0 && s.settled) {
         Text(if (ready == 0) stringResource(R.string.send) else pluralStringResource(R.plurals.send_ready, ready, ready), style = MaterialTheme.typography.titleMedium)
     }
     if (ready < s.left) Muted(stringResource(R.string.send_rest, ready, s.left))

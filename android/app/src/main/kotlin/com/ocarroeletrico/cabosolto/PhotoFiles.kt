@@ -13,7 +13,7 @@ import android.util.Base64
 import com.ocarroeletrico.core.PhotoFile
 import com.ocarroeletrico.core.PhotoMeta
 import com.ocarroeletrico.core.Zone
-import com.ocarroeletrico.core.mosaics
+import com.ocarroeletrico.core.cover
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -88,20 +88,23 @@ object PhotoFiles {
     /** A copy of [base] as it is shown and sent: with the areas that are on hidden. */
     fun hide(base: Bitmap, zones: List<Zone>): Bitmap = base.copy(Bitmap.Config.ARGB_8888, true).also { cover(it, base, zones) }
 
-    /** Always made from [base], also on the larger file: it hides exactly what the person saw hidden. */
+    /** The same blocks on the larger file as on [base]: it hides exactly what the person saw hidden. */
     private fun cover(on: Bitmap, base: Bitmap, zones: List<Zone>) {
-        val canvas = Canvas(on)
         // No smoothing between the blocks.
         val paint = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
-        for (m in mosaics(zones, base.width, base.height)) {
-            val pixels = IntArray(m.w * m.h).also { base.getPixels(it, 0, m.w, m.left, m.top, m.w, m.h) }
-            val blocks = Bitmap.createBitmap(m.colours(pixels), m.columns, m.rows, Bitmap.Config.ARGB_8888)
-            val kx = on.width / base.width.toFloat()
-            val ky = on.height / base.height.toFloat()
-            canvas.drawBitmap(blocks, null, Rect(
-                floor(m.left * kx).toInt(), floor(m.top * ky).toInt(), ceil((m.left + m.w) * kx).toInt(), ceil((m.top + m.h) * ky).toInt()), paint)
+        // What is hidden so far, in the size of [base], for the next area to be made from.
+        val so = base.copy(Bitmap.Config.ARGB_8888, true)
+        cover(zones, base.width, base.height, { m -> IntArray(m.w * m.h).also { so.getPixels(it, 0, m.w, m.left, m.top, m.w, m.h) } }) { m, colours ->
+            val blocks = Bitmap.createBitmap(colours, m.columns, m.rows, Bitmap.Config.ARGB_8888)
+            for (to in listOf(so, on)) {
+                val kx = to.width / base.width.toFloat()
+                val ky = to.height / base.height.toFloat()
+                Canvas(to).drawBitmap(blocks, null, Rect(
+                    floor(m.left * kx).toInt(), floor(m.top * ky).toInt(), ceil((m.left + m.w) * kx).toInt(), ceil((m.top + m.h) * ky).toInt()), paint)
+            }
             blocks.recycle()
         }
+        so.recycle()
     }
 
     private fun scaled(from: Bitmap, side: Int): Bitmap {

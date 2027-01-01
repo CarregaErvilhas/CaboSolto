@@ -1,5 +1,6 @@
 package com.ocarroeletrico.core
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,14 +16,25 @@ class BlurTest {
         for (c in m.colours(stripes)) assertEquals(127.0, (c and 255).toDouble(), 6.0)
     }
 
-    @Test fun `a small area over a large one never brings detail back`() {
-        val face = Zone(Box(0.2f, 0.2f, 0.4f, 0.4f))
-        val eye = Zone(Box(0.3f, 0.3f, 0.05f, 0.05f))
-        for (zones in listOf(listOf(face, eye), listOf(eye, face))) {
-            val drawn = mosaics(zones + eye.copy(on = false), 2048, 1536)
-            assertEquals(2, drawn.size)
-            assertTrue(drawn[0].block < drawn[1].block)
+    @Test fun `overlapping areas never bring detail back, whatever their shape and order`() {
+        val width = 320
+        val height = 240
+        fun hidden(photo: IntArray, zones: List<Zone>) = photo.clone().also { p ->
+            cover(zones, width, height, { m -> IntArray(m.w * m.h) { p[(m.top + it / m.w) * width + m.left + it % m.w] } }) { m, colours ->
+                for (y in 0 until m.h) for (x in 0 until m.w) p[(m.top + y) * width + m.left + x] = colours[y * m.rows / m.h * m.columns + x * m.columns / m.w]
+            }
         }
+        val random = java.util.Random(7)
+        val photo = IntArray(width * height) { (0xff shl 24) or random.nextInt(0x1000000) }
+        val face = Zone(Box(0.2f, 0.2f, 0.5f, 0.6f))
+        // What is left once the face is hidden. Anything else drawn later can only come from this.
+        val safe = hidden(photo, listOf(face))
+        val wide = Zone(Box(0.1f, 0.45f, 0.8f, 0.05f))
+        val small = Zone(Box(0.4f, 0.4f, 0.06f, 0.06f))
+        for (later in listOf(listOf(wide), listOf(small), listOf(wide, small), listOf(small, wide))) {
+            assertArrayEquals(hidden(safe, later), hidden(photo, listOf(face) + later))
+        }
+        assertArrayEquals(photo, hidden(photo, listOf(face.copy(on = false))))
     }
 
     @Test fun `an area at the edge stays inside the photo`() {

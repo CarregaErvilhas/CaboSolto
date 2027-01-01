@@ -20,8 +20,6 @@ android {
         versionName = appVersion
         buildConfigField("String", "SITE", "\"https://olhaoposto.ocarroeletrico.com\"")
         manifestPlaceholders["cleartext"] = "false"
-        // LiteRT brings its own code for each processor; phones have these two.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     buildTypes {
         release {
@@ -52,7 +50,11 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     // Compressed inside the APK: it comes from GitHub, where no store makes the download smaller.
-    packaging { jniLibs.useLegacyPackaging = true }
+    packaging {
+        jniLibs.useLegacyPackaging = true
+        // Phones have ARM processors. On any other the app still installs, and the person looks for the faces.
+        jniLibs.excludes += listOf("lib/x86/libtensorflowlite_jni.so", "lib/x86_64/libtensorflowlite_jni.so")
+    }
 }
 
 dependencies {

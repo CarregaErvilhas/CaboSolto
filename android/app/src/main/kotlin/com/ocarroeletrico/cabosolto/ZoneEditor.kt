@@ -152,7 +152,8 @@ fun ZoneEditor(shown: Bitmap, zones: List<Zone>, onZones: (List<Zone>) -> Unit) 
             drawRect(colour, corner, side, style = Stroke(2.5.dp.toPx(), pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())) else null))
         }
         zones.forEach { outline(it.box, if (it.on) on else Color(0xFF42474E), !it.on) }
-        ghost?.let { outline(it, on, true) }
+        // As it will be once the finger lifts, which is never smaller than an area can be.
+        ghost?.let { outline(it.changed(), on, true) }
     }
 
     val muted = MaterialTheme.colorScheme.onSurfaceVariant

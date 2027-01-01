@@ -82,12 +82,12 @@ class PhotoFileTest {
 
     private fun box(type: String, vararg body: Any) = bytes(*body).let { bytes(u32(it.size + 8), type, it) }
 
-    private fun heic(tiff: ByteArray): ByteArray {
+    private fun heic(tiff: ByteArray, extent: ByteArray? = null): ByteArray {
         val item = bytes(u32(6), "Exif\u0000\u0000", tiff)
         val ftyp = box("ftyp", "heic", u32(0), "mif1")
         fun meta(at: Int) = box("meta", u32(0),
             box("iinf", u32(0), u16(1), box("infe", bytes(2, 0, 0, 0), u16(7), u16(0), "Exif", 0)),
-            box("iloc", u32(0), bytes(0x44, 0), u16(1), u16(7), u16(0), u16(1), u32(at), u32(item.size)))
+            box("iloc", u32(0), bytes(if (extent == null) 0x44 else 0x88, 0), u16(1), u16(7), u16(0), u16(1), extent ?: bytes(u32(at), u32(item.size))))
         return bytes(ftyp, meta(ftyp.size + meta(0).size + 8), box("mdat", item))
     }
 
@@ -95,6 +95,13 @@ class PhotoFileTest {
         val m = PhotoFile.read(heic(tiff(west = "E")))
         assertEquals(9.14, m.lon!!, 1e-6)
         assertEquals("2026-12-30T11:22:33", m.takenAt)
+    }
+
+    @Test fun `a HEIC that says its position is nowhere in the file has none`() {
+        val max = bytes(0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff)
+        for (extent in listOf(bytes(max, max), bytes(u32(0), u32(20), max), bytes(max, u32(0), u32(20)), bytes(bytes(0xff), max.copyOf(7), u32(0), u32(20)))) {
+            assertEquals(PhotoMeta(), PhotoFile.read(heic(tiff(), extent)))
+        }
     }
 
     @Test fun `only the picture leaves`() {

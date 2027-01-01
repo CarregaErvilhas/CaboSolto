@@ -126,6 +126,9 @@ class Sender(private val app: App) {
     var done by mutableStateOf<Done?>(null)
         private set
 
+    /** Nothing on its way that would change what is sent: a place would be another one, and a photo opening again may have been edited. */
+    val settled: Boolean get() = !choosing && !opening
+
     val draft: Draft get() = open?.draft ?: next
     val left: Int get() = photos.count { it.sent == null }
 
@@ -355,7 +358,10 @@ class Sender(private val app: App) {
             }
             if (photo.refusal == Refusal.Unreadable) photo.refusal = null
             // Edited in the gallery since: what was blurred may no longer be where it was.
-            if (photo.print != null && photo.print != o.print) photo.draft = photo.draft?.copy(zones = emptyList(), searched = false, noPeople = false)
+            if (photo.print != null && photo.print != o.print) {
+                photo.draft = photo.draft?.copy(zones = emptyList(), searched = false, noPeople = false)
+                photo.large = null
+            }
             photo.print = o.print
             photo.meta = o.meta
             photo.side = o.side
@@ -430,8 +436,7 @@ class Sender(private val app: App) {
     // ---- Sending ----
 
     fun send() {
-        // A place still on its way would show one destination and send to another.
-        if (going != null || choosing) return
+        if (going != null || !settled) return
         val ready = photos.filter { it.ready }
         if (ready.isEmpty()) return
         scope.launch {

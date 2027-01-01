@@ -20,11 +20,13 @@ fun Box.changed(dx: Float = 0f, dy: Float = 0f, dw: Float = 0f, dh: Float = 0f):
 }
 
 /**
- * How to hide the areas that are on, in the order to draw them: the coarsest last. Each is made from
- * the photo as it was, so a small one over a large one would bring detail back.
+ * Hides the areas that are on, in a photo of [width] x [height]. Each is made from what [read] finds
+ * after the ones before it were drawn, never from the photo as it was: where two overlap, no
+ * shape or order brings back what one of them hid.
  */
-fun mosaics(zones: List<Zone>, width: Int, height: Int): List<Mosaic> =
-    zones.filter { it.on }.map { Mosaic(it.box, width, height) }.sortedBy { it.block }
+fun cover(zones: List<Zone>, width: Int, height: Int, read: (Mosaic) -> IntArray, draw: (Mosaic, IntArray) -> Unit) {
+    for (z in zones) if (z.on) Mosaic(z.box, width, height).let { draw(it, it.colours(read(it))) }
+}
 
 /**
  * How an area is hidden: a coarse mosaic, about 8 blocks across its longer side, as olh'o'posto's

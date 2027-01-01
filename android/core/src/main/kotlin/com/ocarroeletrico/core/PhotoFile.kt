@@ -150,7 +150,8 @@ object PhotoFile {
             else if (v == 2) b.u16(e.start + 4).toLong() else b.u32(e.start + 4)
         } ?: return null
         val (offset, length) = extent(b, places, id) ?: return null
-        if (offset < 0 || length < 10 || offset + length > b.size) return null
+        // Each against the file by itself: their sum may not fit in a number.
+        if (offset !in 0..b.size || length !in 10..b.size - offset) return null
         // It starts with how far the TIFF header is, usually after "Exif\0\0".
         val tiff = offset + 4 + b.u32(offset.toInt())
         return if (tiff < offset + length) b.copyOfRange(tiff.toInt(), (offset + length).toInt()) else null
