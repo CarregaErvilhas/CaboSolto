@@ -53,7 +53,7 @@ JDK 17 or newer and the Android SDK (platform 37.2).
 
 Change `appVersion` in `app/build.gradle.kts` (`X.Y.Z`, with Y and Z up to 99), by PR. The merge publishes it: there is no tag to push. If it fails, fix the cause and run the **Android release** workflow again, on `main`.
 
-`android-release.yml` builds and signs that commit, tags it `android-vX.Y.Z` and publishes it. The latest one is always at <https://github.com/CarregaErvilhas/CaboSolto/releases/latest/download/cabosolto.apk>: `android-latest.yml` keeps an engine release from taking "latest". To check where an APK came from: `gh attestation verify cabosolto.apk -R CarregaErvilhas/CaboSolto`.
+`android-release.yml` builds and signs that commit, tags it `android-vX.Y.Z` and publishes it. The latest one is always at <https://download.ocarroeletrico.com/cabosolto.apk>, which the site and the app's updates use. It is a redirect rule in Cloudflare, to <https://github.com/CarregaErvilhas/CaboSolto/releases/latest/download/cabosolto.apk>. GitHub needs the newest app release to be its "latest": `android-latest.yml` keeps an engine release from taking "latest". To check where an APK came from: `gh attestation verify cabosolto.apk -R CarregaErvilhas/CaboSolto`.
 
 ## The signing key
 

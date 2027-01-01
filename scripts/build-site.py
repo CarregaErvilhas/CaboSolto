@@ -21,9 +21,9 @@ SITE_SRC = ROOT / "site"
 BRAND = ROOT / "brand"
 ORIGIN = "https://cabosolto.ocarroeletrico.com"
 REPO_URL = "https://github.com/CarregaErvilhas/CaboSolto"
-# The newest app. GitHub has a single "latest" release per repository: marking an
-# engine release (vX.Y.Z) as the latest breaks this link.
-APK_URL = f"{REPO_URL}/releases/latest/download/cabosolto.apk"
+# The newest app: a Cloudflare redirect to GitHub's "latest" release. There is only
+# one per repository: marking an engine release (vX.Y.Z) as the latest breaks this link.
+APK_URL = "https://download.ocarroeletrico.com/cabosolto.apk"
 # Public by design: IndexNow reads /<key>.txt to check who controls the host.
 # .github/workflows/pages.yml submits with the same key, and the shared workflow
 # reads this file first: with another key it stops before submitting.

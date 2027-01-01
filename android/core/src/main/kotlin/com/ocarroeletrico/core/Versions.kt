@@ -5,7 +5,8 @@ private const val RELEASES = "https://github.com/CarregaErvilhas/CaboSolto/relea
 /** Answers with a redirect to the page of the newest release, whose address has its version. */
 const val LATEST_URL = "$RELEASES/latest"
 
-fun apkUrl(version: String) = "$RELEASES/download/android-v$version/cabosolto.apk"
+/** The newest APK: a redirect on our own domain to the file in the release. */
+const val APK_URL = "https://download.ocarroeletrico.com/cabosolto.apk"
 
 /** The app's version in the address of a release: null for the engine's releases, or anything else. */
 fun appVersionIn(releaseUrl: String): String? = Regex("/releases/tag/android-v(\\d{1,3}\\.\\d{1,2}\\.\\d{1,2})$").find(releaseUrl)?.groupValues?.get(1)
