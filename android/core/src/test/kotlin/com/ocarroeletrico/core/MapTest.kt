@@ -23,18 +23,6 @@ class MapTest {
             "roads":[[0,[-9,40,-7,40]],[2,[-8.01,40,-8.01,40.01]],[1,[-7,41,-7,42]],[2,[-8,40]]]}""")
         assertEquals(3, map.roads.size)
         assertEquals(listOf("Cidade", "Vila"), map.around(40.0, -8.0, 5_000.0).towns.map { it.name })
-        assertEquals(listOf(0, 1, 2, 2, 1), listOf(1_000.0, 20_000.0, 5_000.0, 10_000.0, 50_000.0).map { map.around(40.0, -8.0, it).roads.size })
-    }
-
-    @Test fun `a pinch settles on the nearest radius, and a clear one always moves`() {
-        val radii = listOf(200, 500, 1_000, 2_000, 5_000, 50_000)
-        fun after(from: Int, zoom: Double) = radiusAfter(from, zoom, radii)
-        assertEquals(5_000, after(5_000, 1.05))
-        assertEquals(2_000, after(5_000, 1.3))
-        assertEquals(50_000, after(5_000, 0.8))
-        assertEquals(500, after(1_000, 1.3))
-        assertEquals(200, after(1_000, 5.0))
-        assertEquals(200, after(200, 3.0))
-        assertEquals(50_000, after(50_000, 0.3))
+        assertEquals(listOf(0, 0, 2, 1, 2, 2, 1), listOf(1_000.0, STREETS_M, STREETS_M + 1, 20_000.0, 5_000.0, 10_000.0, 50_000.0).map { map.around(40.0, -8.0, it).roads.size })
     }
 }

@@ -42,7 +42,7 @@ JDK 17 or newer and the Android SDK (platform 37.2).
 ./gradlew :core:test :app:lint
 ```
 
-`prototipo` is for trying changes. It installs next to the real app, and it is signed with the debug key of the machine that builds it: an APK from another machine doesn't install over it, so uninstall first. To try sending photos without touching the real site, run olh'o'posto's Worker here (`npx wrangler dev --local-upstream localhost:8787 --upstream-protocol http`), then `adb reverse tcp:8787 tcp:8787` and build with `-Psite=http://localhost:8787`. Without those two flags the Worker takes itself for the real site. Every pull request that touches the app keeps one, `cabosolto-prototipo`, in the artifacts of the **Android** workflow.
+`prototipo` is for trying changes. It installs next to the real app, and it is signed with the debug key of the machine that builds it: an APK from another machine doesn't install over it, so uninstall first. To try sending photos without touching the real site, run olh'o'posto's Worker on this computer. It is in another repository: clone [OlhaOPosto](https://github.com/CarregaErvilhas/OlhaOPosto) and, in its `worker/` folder, run `npm ci`, `npm run db:local`, `npm run import:local` and `npx wrangler dev --local-upstream localhost:8787 --upstream-protocol http`. Then, back here, `adb reverse tcp:8787 tcp:8787` and build with `-Psite=http://localhost:8787`. Without those two flags the Worker takes itself for the real site. Every pull request that touches the app keeps one, `cabosolto-prototipo`, in the artifacts of the **Android** workflow.
 
 ## Release
 

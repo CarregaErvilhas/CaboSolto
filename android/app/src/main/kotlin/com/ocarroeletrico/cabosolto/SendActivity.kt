@@ -46,6 +46,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -73,6 +74,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -170,7 +172,10 @@ private fun Send(app: App) {
                     // Opened from an alert, there is nothing behind it.
                     if (activity?.isTaskRoot == true) activity.startActivity(Intent(activity, MainActivity::class.java))
                     activity?.finish()
-                }) { Text(stringResource(R.string.back)) }
+                }) {
+                    Icon(painterResource(R.drawable.ic_back), null, Modifier.padding(end = 6.dp).size(20.dp))
+                    Text(stringResource(R.string.back))
+                }
                 Text(stringResource(R.string.send_photos), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             }
         }

@@ -228,6 +228,7 @@ private fun Home() {
 
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val list = rememberLazyListState()
+    val radar = remember { RadarState() }
     val scope = rememberCoroutineScope()
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -242,7 +243,7 @@ private fun Home() {
         if (offer != null && !update.later) item { UpdateCard(offer, update, installs, { app.scope.launch { app.updates.install() } }) { app.updates.later(true) } }
         item { TripCard(trip, places, onStart = { ready(Then.Trip) }, onStop = { TripService.stop(context) }, onRetry = { app.scope.launch { app.feed.refresh(maxAgeMs = 0) } }) }
         item { SendHome(app) }
-        item { RadarCard(trip, places, settings, located, now, onAsk = { ready(Then.Map) }) { app.store.change(it) } }
+        item { RadarCard(radar, trip, places, settings, located, now, onAsk = { ready(Then.Map) }) { app.store.change(it) } }
         item {
             Box {
                 Toggle(R.string.always, settings.always) { on -> if (on) ready(Then.Always) else app.store.change { it.copy(always = false) } }
