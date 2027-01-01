@@ -114,13 +114,18 @@ class Account(private val app: App) {
         }
     }
 
-    /** Null when nobody is signed in, or the phone lost the key. */
+    /** Null when nobody is signed in, the phone lost the key, or what was kept is damaged. */
     fun token(): String? = prefs.getString("token", null)?.let {
         try {
             val kept = Base64.decode(it, Base64.NO_WRAP)
+            if (kept.size <= IV) return null
             val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, kept, 0, IV)) }
             String(cipher.doFinal(kept, IV, kept.size - IV))
         } catch (_: GeneralSecurityException) {
+            null
+        } catch (_: IOException) {
+            null
+        } catch (_: IllegalArgumentException) {
             null
         }
     }

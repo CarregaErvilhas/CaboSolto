@@ -129,9 +129,18 @@ object PhotoFiles {
 
     /** The three sizes of the photo as [shown], by the names the server gives them. */
     fun sizes(shown: Bitmap): Map<String, ByteArray> {
+        val full = jpeg(shown, 92)
         val main = scaled(shown, MAIN)
-        val thumb = scaled(main, THUMB)
-        return mapOf("full" to jpeg(shown, 92), "main" to jpeg(main, 85), "thumb" to jpeg(thumb, 85))
+        try {
+            val thumb = scaled(main, THUMB)
+            try {
+                return mapOf("full" to full, "main" to jpeg(main, 85), "thumb" to jpeg(thumb, 85))
+            } finally {
+                if (thumb !== main) thumb.recycle()
+            }
+        } finally {
+            if (main !== shown) main.recycle()
+        }
     }
 
     /** The photo up to 4096 px, hidden as in [base]. Null when the phone can't, or the file is no longer the one with this [print]: Panoramax then gets the 2048 px one. */

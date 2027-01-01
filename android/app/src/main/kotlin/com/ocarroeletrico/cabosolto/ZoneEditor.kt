@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.ocarroeletrico.core.Box
-import com.ocarroeletrico.core.MIN_ZONE
 import com.ocarroeletrico.core.Zone
 import com.ocarroeletrico.core.changed
 import kotlin.math.abs
@@ -115,7 +114,8 @@ fun ZoneEditor(shown: Bitmap, zones: List<Zone>, onZones: (List<Zone>) -> Unit) 
                         val finger = event.changes.firstOrNull { it.id == down.id } ?: event.changes.first()
                         if (!finger.pressed) {
                             val drawn = ghost
-                            if (drawing && drawn != null && drawn.w >= MIN_ZONE / scale && drawn.h >= MIN_ZONE / scale) change(now + Zone(drawn.changed()))
+                            // However short the drag, what the outline showed is what stays.
+                            if (drawing && drawn != null) change(now + Zone(drawn.changed()))
                             else if (!drawing && !moved && !two && hit in now.indices) change(now.mapIndexed { i, z -> if (i == hit) z.copy(on = !z.on) else z })
                             if (drawing && drawn != null) drawing = false
                             ghost = null

@@ -4,13 +4,15 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /** An area to blur. [auto]: a face the phone found, not one the person marked. */
 data class Zone(val box: Box, val on: Boolean = true, val auto: Boolean = false)
 
 /** None gets smaller than this, as a fraction of the photo. */
 const val MIN_ZONE = 0.02f
+
+/** No block is smaller than this, in pixels: with finer ones, small areas side by side would leave text readable. */
+private const val MIN_BLOCK = 8f
 
 /** The area moved and resized, and still inside the photo. */
 fun Box.changed(dx: Float = 0f, dy: Float = 0f, dw: Float = 0f, dh: Float = 0f): Box {
@@ -38,9 +40,12 @@ class Mosaic(z: Box, width: Int, height: Int) {
     val top = floor(z.y * height).toInt().coerceIn(0, height - 1)
     val w = ceil((z.x + z.w) * width).toInt().coerceIn(left + 1, width) - left
     val h = ceil((z.y + z.h) * height).toInt().coerceIn(top + 1, height) - top
-    val block = max(6, (max(w, h) / 8f).roundToInt())
-    val columns = ceil(w / block.toFloat()).toInt()
-    val rows = ceil(h / block.toFloat()).toInt()
+    private val block = max(MIN_BLOCK, max(w, h) / 8f)
+    // Whole blocks, so each is at least that large.
+    val columns = blocks(w)
+    val rows = blocks(h)
+
+    private fun blocks(side: Int) = max(1, floor(side / block + 1e-4f).toInt())
 
     /** The colour of each block, the mean of what it covers, from the [w] x [h] pixels of the area. */
     fun colours(pixels: IntArray): IntArray = IntArray(columns * rows) { i ->

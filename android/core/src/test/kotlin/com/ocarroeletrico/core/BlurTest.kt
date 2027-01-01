@@ -8,12 +8,28 @@ import org.junit.Test
 class BlurTest {
     @Test fun `a mosaic has about 8 blocks across, covers the whole area and is one colour in each`() {
         val m = Mosaic(Box(0.101f, 0.2f, 0.2f, 0.05f), 2048, 1536)
-        assertTrue(m.columns in 8..9)
+        assertEquals(8, m.columns)
         assertTrue(m.left <= 0.101f * 2048 && m.left + m.w >= 0.301f * 2048)
         assertTrue(m.top <= 0.2f * 1536 && m.top + m.h >= 0.25f * 1536)
         // Black and white stripes, thinner than a block, come out as one grey.
         val stripes = IntArray(m.w * m.h) { if (it % m.w % 2 == 0) -1 else 0xff shl 24 }
         for (c in m.colours(stripes)) assertEquals(127.0, (c and 255).toDouble(), 6.0)
+    }
+
+    /** The same cases as olh'o'posto's `zones.test.ts`. */
+    @Test fun `a mosaic has at most 8 blocks across, and none under 8 pixels`() {
+        fun blocks(w: Int, h: Int) = Mosaic(Box(0f, 0f, w / 512f, h / 512f), 512, 512).let { assertEquals(w to h, it.w to it.h); it.columns to it.rows }
+        assertEquals(8 to 2, blocks(400, 100))
+        assertEquals(2 to 8, blocks(100, 300))
+        // A far number plate, and the smallest area there is.
+        assertEquals(5 to 1, blocks(41, 9))
+        assertEquals(1 to 1, blocks(8, 8))
+        for (w in 1 until 300) for (h in listOf(1, 9, 31, 150)) {
+            val (across, down) = blocks(w, h)
+            assertTrue(across in 1..8 && down in 1..8)
+            assertTrue(across == 1 || w / across.toFloat() >= 8)
+            assertTrue(down == 1 || h / down.toFloat() >= 8)
+        }
     }
 
     @Test fun `overlapping areas never bring detail back, whatever their shape and order`() {

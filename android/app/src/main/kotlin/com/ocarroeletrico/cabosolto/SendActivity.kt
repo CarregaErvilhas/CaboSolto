@@ -60,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -294,6 +295,8 @@ private fun PlaceCard(s: Sender, enabled: Boolean) = Section(R.string.step_place
             Text(stringResource(R.string.place_far, distance(context, d)), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
         }
         if (photo != null && photo.meta.gpsLeftOut) Muted(stringResource(R.string.gps_left_out_placed))
+        if (s.looking) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Said(s.said)
         FilledTonalButton(s::clearPlace, enabled = enabled) { Text(stringResource(R.string.place_change)) }
     } else Finder(s, photo, enabled)
 }
@@ -518,7 +521,8 @@ private fun BlurCard(s: Sender, photo: Photo) = Section(R.string.step_blur) {
     Text(stringResource(R.string.blur_help))
     if (s.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
     Said(s.facesSaid)
-    s.shown?.let { ZoneEditor(it, d.zones, s::zones) }
+    // Each photo starts whole: two of the same camera have the same size.
+    key(photo) { s.shown?.let { ZoneEditor(it, d.zones, s::zones) } }
     if (!s.searching) TextButton(s::findFaces) { Text(stringResource(R.string.faces_find)) }
     HorizontalDivider()
     Check(stringResource(R.string.no_people), d.noPeople, enabled = d.searched && photo.draft != null) { on -> s.change { it.copy(noPeople = on) } }

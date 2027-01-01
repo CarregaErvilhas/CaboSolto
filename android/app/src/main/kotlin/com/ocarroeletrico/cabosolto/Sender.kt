@@ -115,6 +115,7 @@ class Sender(private val app: App) {
         private set
     private var opener: Job? = null
     private var painter: Job? = null
+    private var finder: Job? = null
     /** The areas changed since [shown] was made. */
     private var stale = false
     /** What a switch between station and location replaced, to switch back. */
@@ -275,14 +276,21 @@ class Sender(private val app: App) {
                 said = Say(R.string.place_of_location)
             }
             from.partOf != null -> look(chooses = true) {
+                // It is still the station.
+                fun stay() {
+                    kind = from.kind
+                    switched = null
+                    change { it.at(from).copy(category = before.category, socket = before.socket) }
+                }
                 try {
                     val spot = load(Kind.Location, from.partOf!!.id, from.id)
                     take(spot)
                     if (spot != null) switched = before
                 } catch (e: IOException) {
-                    // It is still the station.
-                    kind = from.kind
-                    change { it.at(from).copy(category = before.category, socket = before.socket) }
+                    stay()
+                    throw e
+                } catch (e: IllegalArgumentException) {
+                    stay()
                     throw e
                 }
             }
@@ -326,6 +334,7 @@ class Sender(private val app: App) {
         stop()
         opener?.cancel()
         painter?.cancel()
+        finder?.cancel()
         opening = false
         searching = false
         open?.draft?.spot?.let { last = it }
@@ -345,11 +354,15 @@ class Sender(private val app: App) {
         // What was being looked for before there was a photo is for this one.
         val coming = if (open == null) lookup.takeIf { choosing } else null
         if (open != null) close()
+        // What went wrong with a place before is not about this photo, which has one.
+        else if (coming == null && next.spot != null) said = null
         open = photo
         opening = true
         opener = scope.launch {
             val o = try {
-                withContext(Dispatchers.Default) { PhotoFiles.open(app, photo.uri).also { photo.thumb = PhotoFiles.thumb(it.image) } }
+                val (o, thumb) = withContext(Dispatchers.Default) { PhotoFiles.open(app, photo.uri).let { it to PhotoFiles.thumb(it.image) } }
+                photo.thumb = thumb
+                o
             } catch (_: IOException) { null } catch (_: OutOfMemoryError) { null }
             opening = false
             if (o == null) {
@@ -392,7 +405,8 @@ class Sender(private val app: App) {
         val image = base ?: return
         searching = true
         facesSaid = Say(R.string.faces_searching)
-        scope.launch {
+        finder?.cancel()
+        finder = scope.launch {
             val faces = try {
                 withContext(Dispatchers.Default) { FaceFinder(app).use { it.find(image) } }
             } catch (e: CancellationException) {
@@ -488,9 +502,15 @@ class Sender(private val app: App) {
         val opened = base.takeIf { photo == open } // Not while it is still opening.
         val (files, large) = withContext(Dispatchers.Default) {
             val image = opened ?: PhotoFiles.open(app, photo.uri).also { if (it.print != photo.print) throw IOException("changed") }.image
-            val sizes = PhotoFiles.sizes(PhotoFiles.hide(image, draft.zones))
-            sizes to if (photo.side <= PhotoFiles.FULL || savingData() || photo.large?.first == draft.zones) null
-            else PhotoFiles.large(app, photo.uri, photo.print!!, image, draft.zones)
+            // Given back at once: the larger file needs the memory.
+            try {
+                val hidden = PhotoFiles.hide(image, draft.zones)
+                val sizes = try { PhotoFiles.sizes(hidden) } finally { hidden.recycle() }
+                sizes to if (photo.side <= PhotoFiles.FULL || savingData() || photo.large?.first == draft.zones) null
+                else PhotoFiles.large(app, photo.uri, photo.print!!, image, draft.zones)
+            } finally {
+                if (image !== opened) image.recycle()
+            }
         }
         if (photo.large?.first != draft.zones) photo.large = null
         if (large != null) {

@@ -52,7 +52,9 @@ android {
     // Compressed inside the APK: it comes from GitHub, where no store makes the download smaller.
     packaging {
         jniLibs.useLegacyPackaging = true
-        // Phones have ARM processors. On any other the app still installs, and the person looks for the faces.
+        // Phones have ARM processors. On x86 the app still installs, because Compose brings a small
+        // library for it (Android only refuses an APK with none for its processor), and the person
+        // looks for the faces.
         jniLibs.excludes += listOf("lib/x86/libtensorflowlite_jni.so", "lib/x86_64/libtensorflowlite_jni.so")
     }
 }
